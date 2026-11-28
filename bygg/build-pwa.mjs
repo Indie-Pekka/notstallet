@@ -41,6 +41,8 @@ if (MODE === 'wix') {
 }
 
 const sharp = require('sharp');
+// Pianoljuden (Salamander Grand Piano, CC BY 3.0) följer med hemskärmsappen
+fs.cpSync(path.join(HERE, 'ljud'), path.join(OUT, 'ljud'), { recursive: true });
 fs.mkdirSync(path.join(OUT, 'icons'), { recursive: true });
 const svg = fs.readFileSync(ICON);
 for (const [n, s] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180], ['favicon-32.png', 32]]) await sharp(svg).resize(s, s).png().toFile(path.join(OUT, 'icons', n));
@@ -95,6 +97,8 @@ Allt sparas lokalt på iPaden. Appen fungerar helt offline när den väl är ins
 **Installera:** öppna https://indie-pekka.github.io/notstallet/ i Safari på iPaden → dela-knappen → *Lägg till på hemskärmen*.
 
 Version ${version}. Byggd av samma källkod som Claude-artefakten "Notstället". pdf.js (Apache 2.0) ingår, se LICENSE-pdfjs.txt.
+
+Pianoljudet till Toner är *Salamander Grand Piano* (Yamaha C5) av Alexander Holm, licens CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Filerna i \`ljud/piano/\` är förkortade till 7 sekunder och gjorda till mono 64 kbit/s; se ljud/piano/README-salamander.txt.
 
 ## Medlemsläget (medlem/)
 

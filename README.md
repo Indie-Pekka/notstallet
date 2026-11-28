@@ -5,7 +5,9 @@ Allt sparas lokalt på iPaden. Appen fungerar helt offline när den väl är ins
 
 **Installera:** öppna https://indie-pekka.github.io/notstallet/ i Safari på iPaden → dela-knappen → *Lägg till på hemskärmen*.
 
-Version 2026.11.29a. Byggd av samma källkod som Claude-artefakten "Notstället". pdf.js (Apache 2.0) ingår, se LICENSE-pdfjs.txt.
+Version 2026.11.29b. Byggd av samma källkod som Claude-artefakten "Notstället". pdf.js (Apache 2.0) ingår, se LICENSE-pdfjs.txt.
+
+Pianoljudet till Toner är *Salamander Grand Piano* (Yamaha C5) av Alexander Holm, licens CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Filerna i `ljud/piano/` är förkortade till 7 sekunder och gjorda till mono 64 kbit/s; se ljud/piano/README-salamander.txt.
 
 ## Medlemsläget (medlem/)
 

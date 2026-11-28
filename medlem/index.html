@@ -311,10 +311,11 @@ body.alpha-pad .app{padding-right:44px}
     <div class="mrow">
       <label class="mlab">Ordning <select id="tOrder"><option value="skriven">Som du skrev dem</option><option value="upp">Nerifrån och upp</option><option value="ner">Uppifrån och ner</option></select></label>
       <label class="mlab">Längd <select id="tLen"><option value="slag" id="tLenSlag">Metronomens tempo</option><option value="kort">Kort</option><option value="normal">Normal</option><option value="lang">Lång</option></select></label>
+      <label class="mlab" id="tLjudLab">Ljud <select id="tLjud"><option value="piano">Piano</option><option value="pipa">Stämpipa</option></select></label>
       <button class="tb" id="tIhop" aria-pressed="true">Alla ihop sist</button>
       <button class="tb" id="tClear">Rensa</button>
     </div>
-    <p class="thint">Tryck på tangenterna för att lägga till toner, högst 8. Tryck på en ton för att höra den, ✕ tar bort den. Tonerna sparas för noten. I metronomens tempo kommer en ton per slag och ackordet ligger en takt. H = engelska B, B = engelska B♭.</p>
+    <p class="thint">Tryck på tangenterna för att lägga till toner, högst 8. Tryck på en ton för att höra den, ✕ tar bort den. Tonerna sparas för noten. I metronomens tempo kommer en ton per slag och ackordet ligger en takt. H = engelska B, B = engelska B♭.<span id="tCredit"> Pianoljud: Salamander Grand Piano av Alexander Holm (CC BY 3.0).</span></p>
   </div>
   <div id="zoomPill" hidden><span id="zoomTxt"></span><button class="btn primary" id="zoomSave">Spara för den här noten</button><button class="btn" id="zoomReset">Återställ</button></div>
   <div id="vtoast"></div>
@@ -340,7 +341,7 @@ import * as pdfjsLib from './pdf.min.mjs';
 
 // 'artifact' = versionen i Claude (molnlagring), 'pwa' = hemskärmsappen (allt sparas på iPaden). Sätts av byggskriptet.
 const APP_MODE = 'wix';
-const APP_VERSION = '2026.11.29a';
+const APP_VERSION = '2026.11.29b';
 const LOCAL = APP_MODE === 'pwa';
 // 'wix' = medlemsläget på popkörernas hemsida: noter, låtlistor och anteckningar kommer från hemsidan via
 // sidan som bäddar in appen (postMessage). Medlemmen läser och antecknar men laddar inte upp och tar inte bort något.
@@ -2167,11 +2168,39 @@ $('#mSaveTempo').onclick = () => {
 // Svenska tonnamn: H = engelska B, B = engelska B♭.
 const TON_NAMN = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'B', 'H'];
 const TON_LEN = { kort: 0.6, normal: 1.0, lang: 1.6 }; // sekunder per ton. 'slag' = ett slag i metronomens tempo
-const T = { master: null, timers: [], playing: false, seq: false, hi: -1 }; // seq = hela listan spelas (inte bara en tangent)
+const T = { master: null, timers: [], playing: false, seq: false, hi: -1, tok: 0 };
+// Pianoljud: Salamander Grand Piano (Yamaha C5) av Alexander Holm, CC BY 3.0 – inspelat var tredje halvton från A0 till C8.
+// Filerna ligger bredvid appen (ljud/piano/) och sparas på iPaden. Tonerna däremellan spelas med ändrad hastighet.
+// Finns bara i hemskärmsappen; annars (och om filerna inte går att läsa) används stämpipeljudet.
+const PIANO_OK = LOCAL;
+const PIANO = { bufs: new Map(), loading: new Map(), failed: false };
+function pianoSample(m){ const s = Math.max(21, Math.min(108, 21 + 3 * Math.round((m - 21) / 3))); return { s, name: ({ 9: 'A', 0: 'C', 3: 'Ds', 6: 'Fs' })[s % 12] + (Math.floor(s / 12) - 1) }; }
+function pianoLoadOne(ctx, name){
+  if (PIANO.bufs.has(name)) return Promise.resolve(PIANO.bufs.get(name));
+  if (!PIANO.loading.has(name)) PIANO.loading.set(name, (async () => {
+    const r = await fetch('ljud/piano/' + name + '.mp3');
+    if (!r.ok) throw new Error('saknas');
+    const ab = await r.arrayBuffer();
+    const buf = await new Promise((res, rej) => { try { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); } catch (e) { rej(e); } });
+    PIANO.bufs.set(name, buf); return buf;
+  })().catch(e => { PIANO.loading.delete(name); throw e; }));
+  return PIANO.loading.get(name);
+}
+function pianoLoad(ctx, midis){ return Promise.all([...new Set(midis.map(m => pianoSample(m).name))].map(n => pianoLoadOne(ctx, n))); }
+function pianoVoice(ctx, out, midi, t, dur, vol){
+  const { s, name } = pianoSample(midi), buf = PIANO.bufs.get(name); if (!buf) return;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf; src.playbackRate.value = Math.pow(2, (midi - s) / 12);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.setValueAtTime(vol, t + dur);
+  g.gain.setTargetAtTime(0, t + dur, 0.07); // dämpas när nästa ton kommer, som när man släpper tangenten
+  src.connect(g); g.connect(out); src.start(t); src.stop(t + dur + 0.6);
+} // seq = hela listan spelas (inte bara en tangent)
 const tonName = m => TON_NAMN[m % 12] + (Math.floor(m / 12) - 1);
 function tonSet(){
   const saved = S.settings.ton || {};
-  const s = Object.assign({ oct: 3, len: 'slag', ihop: true, order: 'skriven' }, saved);
+  const s = Object.assign({ oct: 3, len: 'slag', ihop: true, order: 'skriven', ljud: 'piano' }, saved);
+  if (!PIANO_OK) s.ljud = 'pipa';
   if (saved.v !== 2) s.len = 'slag'; // 29 nov: metronomens tempo blev standard
   return s;
 }
@@ -2204,31 +2233,42 @@ function tonVoice(ctx, out, midi, t, dur, vol){
   }
 }
 function tonStop(){
+  T.tok++;
   for (const x of T.timers) clearTimeout(x); T.timers = [];
   if (T.master && M.ctx) { const m = T.master; try { m.gain.setTargetAtTime(0, M.ctx.currentTime, 0.02); } catch {} setTimeout(() => { try { m.disconnect(); } catch {} }, 300); }
   T.master = null; T.playing = false; T.seq = false; T.hi = -1;
   if ($('#ton') && !$('#ton').hidden) renderTon();
 }
 // Spela toner: en i taget, sedan (om valt) alla ihop. hiIdx = index i notens lista, för att lysa upp tonen som spelas.
-function tonPlay(list, { single = false } = {}){
+async function tonPlay(list, { single = false } = {}){
   tonStop();
   const ctx = tonCtx(); if (!ctx || !list.length) return;
+  const tok = ++T.tok;
   const set = tonSet(), takt = set.len === 'slag';
+  let piano = set.ljud === 'piano' && PIANO_OK && !PIANO.failed;
+  if (piano) {
+    try { await pianoLoad(ctx, list.map(x => x.m)); }
+    catch { piano = false; PIANO.failed = true; toast('Pianoljudet kunde inte läsas – stämpipan används'); }
+    if (tok !== T.tok) return; // något annat har spelats eller stoppats under tiden
+  }
+  const voice = piano ? pianoVoice : tonVoice, v1 = piano ? 0.9 : 0.32;
   // I metronomens tempo: en ton per slag, ackordet på nästa slag och en hel takt lång
   const dur = takt ? 60 / M.bpm : TON_LEN[set.len] || 1;
-  const master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination); T.master = master;
+  const master = ctx.createGain(); master.gain.value = 0.9; T.master = master;
+  // Kompressor så att ett ackord med många toner inte spricker
+  try { const c = ctx.createDynamicsCompressor(); c.threshold.value = -10; c.knee.value = 8; c.ratio.value = 6; master.connect(c); c.connect(ctx.destination); } catch { master.connect(ctx.destination); }
   const t0 = ctx.currentTime + 0.05; let t = t0;
   const seq = single ? list : (set.order === 'upp' ? [...list].sort((a, b) => a.m - b.m) : set.order === 'ner' ? [...list].sort((a, b) => b.m - a.m) : list);
   T.playing = true; T.seq = !single;
   seq.forEach(x => {
-    tonVoice(ctx, master, x.m, t, single ? 1.2 : dur, 0.32);
+    voice(ctx, master, x.m, t, single ? 1.2 : dur, v1);
     T.timers.push(setTimeout(() => { T.hi = x.i; renderTon(); }, (t - t0) * 1000));
     t += single ? 1.2 : dur;
   });
   if (!single && set.ihop && seq.length > 1) {
     if (!takt) t += 0.2;
-    const hold = takt ? dur * Math.max(2, M.beats || 4) : Math.max(2, dur * 2.2), vol = 0.32 / Math.sqrt(seq.length);
-    for (const x of seq) tonVoice(ctx, master, x.m, t, hold, vol);
+    const hold = takt ? dur * Math.max(2, M.beats || 4) : Math.max(2, dur * 2.2), vol = v1 * (piano ? 1.3 : 1) / Math.sqrt(seq.length);
+    for (const x of seq) voice(ctx, master, x.m, t, hold, vol);
     T.timers.push(setTimeout(() => { T.hi = 'alla'; renderTon(); }, (t - t0) * 1000));
     t += hold;
   }
@@ -2262,6 +2302,7 @@ function renderTon(){
     blacks.map(m => { const i = whites.indexOf(m - 1) + 1; return `<button class="b${used.has(m) ? ' sel' : ''}" data-k="${m}" style="left:${i * ww - ww * 0.3}%;width:${ww * 0.6}%" aria-label="${tonName(m)}"></button>`; }).join('');
   $('#tDown').disabled = set.oct <= 1; $('#tUp').disabled = set.oct >= 5;
   $('#tLenSlag').textContent = `Metronomens tempo (♩ = ${M.bpm})`;
+  $('#tLjudLab').hidden = !PIANO_OK; $('#tCredit').hidden = !PIANO_OK; $('#tLjud').value = set.ljud;
   $('#tOrder').value = set.order; $('#tLen').value = set.len; $('#tIhop').setAttribute('aria-pressed', !!set.ihop);
 }
 // Tangenterna: spelar tonen direkt och lägger till den sist i notens lista
@@ -2274,13 +2315,22 @@ $('#tKeys').addEventListener('pointerdown', e => {
   tonEdit(a => a.push(m));
   k.classList.add('down'); setTimeout(() => k.classList.remove('down'), 160);
 });
-$('#vTon').onclick = () => { const p = $('#ton'); p.hidden = !p.hidden; if (!p.hidden) { $('#metro').hidden = true; renderMetro(); } else tonStop(); renderTon(); };
+// Läs in pianoljuden för klaviaturen och notens toner i förväg, så att första tangenten låter direkt
+function tonPreload(){
+  if (!PIANO_OK || tonSet().ljud !== 'piano') return;
+  const ctx = tonCtx(); if (!ctx) return;
+  const start = 12 * (tonSet().oct + 1), ms = [...((tonNot() || {}).toner || [])];
+  for (let m = start; m <= start + 24; m++) ms.push(m);
+  pianoLoad(ctx, ms).catch(() => {});
+}
+$('#vTon').onclick = () => { const p = $('#ton'); p.hidden = !p.hidden; if (!p.hidden) { $('#metro').hidden = true; renderMetro(); tonPreload(); } else tonStop(); renderTon(); };
 $('#tClose').onclick = () => { $('#ton').hidden = true; renderTon(); };
 $('#tPlay').onclick = () => { if (T.seq) { tonStop(); return; } const toner = (tonNot() || {}).toner || []; tonPlay(toner.map((m, i) => ({ m, i }))); };
-$('#tDown').onclick = () => { tonSave({ oct: Math.max(1, tonSet().oct - 1) }); renderTon(); };
-$('#tUp').onclick = () => { tonSave({ oct: Math.min(5, tonSet().oct + 1) }); renderTon(); };
+$('#tDown').onclick = () => { tonSave({ oct: Math.max(1, tonSet().oct - 1) }); renderTon(); tonPreload(); };
+$('#tUp').onclick = () => { tonSave({ oct: Math.min(5, tonSet().oct + 1) }); renderTon(); tonPreload(); };
 $('#tOrder').onchange = e => { tonSave({ order: e.target.value }); };
 $('#tLen').onchange = e => { tonSave({ len: e.target.value }); };
+$('#tLjud').onchange = e => { tonSave({ ljud: e.target.value }); PIANO.failed = false; if (e.target.value === 'piano') tonPreload(); };
 $('#tIhop').onclick = () => { tonSave({ ihop: !tonSet().ihop }); renderTon(); };
 $('#tClear').onclick = () => { const n = tonNot(); if (!n || !(n.toner || []).length) return; confirmBox('Rensa tonerna?', `Alla toner för ”${esc(n.titel)}” tas bort.`, 'Rensa', () => { tonStop(); tonEdit(a => a.splice(0)); }); };
 
