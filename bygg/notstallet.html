@@ -310,11 +310,11 @@ body.alpha-pad .app{padding-right:44px}
     </div>
     <div class="mrow">
       <label class="mlab">Ordning <select id="tOrder"><option value="skriven">Som du skrev dem</option><option value="upp">Nerifrån och upp</option><option value="ner">Uppifrån och ner</option></select></label>
-      <label class="mlab">Längd <select id="tLen"><option value="kort">Kort</option><option value="normal">Normal</option><option value="lang">Lång</option></select></label>
+      <label class="mlab">Längd <select id="tLen"><option value="slag" id="tLenSlag">Metronomens tempo</option><option value="kort">Kort</option><option value="normal">Normal</option><option value="lang">Lång</option></select></label>
       <button class="tb" id="tIhop" aria-pressed="true">Alla ihop sist</button>
       <button class="tb" id="tClear">Rensa</button>
     </div>
-    <p class="thint">Tryck på tangenterna för att lägga till toner, högst 8. Tryck på en ton för att höra den, ✕ tar bort den. Tonerna sparas för noten. H = engelska B, B = engelska B♭.</p>
+    <p class="thint">Tryck på tangenterna för att lägga till toner, högst 8. Tryck på en ton för att höra den, ✕ tar bort den. Tonerna sparas för noten. I metronomens tempo kommer en ton per slag och ackordet ligger en takt. H = engelska B, B = engelska B♭.</p>
   </div>
   <div id="zoomPill" hidden><span id="zoomTxt"></span><button class="btn primary" id="zoomSave">Spara för den här noten</button><button class="btn" id="zoomReset">Återställ</button></div>
   <div id="vtoast"></div>
@@ -2124,6 +2124,7 @@ function renderMetro(){
   $('#mSound').setAttribute('aria-pressed', M.sound); $('#mBlink').setAttribute('aria-pressed', M.blink);
   const n = S.noter[V.queue[V.qi]];
   $('#mSaveTempo').textContent = n && n.tempo === M.bpm ? (n.tempoSrc === 'not' ? `✓ ${M.bpm} lästes från noten` : `✓ ${M.bpm} sparat för noten`) : 'Spara tempo för noten';
+  try { if (!$('#ton').hidden) renderTon(); } catch {}
 }
 $('#vMetro').onclick = () => { const p = $('#metro'); p.hidden = !p.hidden; if (!p.hidden) $('#ton').hidden = true; renderMetro(); };
 $('#mClose').onclick = () => { $('#metro').hidden = true; renderMetro(); };
@@ -2165,11 +2166,16 @@ $('#mSaveTempo').onclick = () => {
 // Sparas i noten som MIDI-nummer (60 = mittens C = C4) i den ordning de skrevs in.
 // Svenska tonnamn: H = engelska B, B = engelska B♭.
 const TON_NAMN = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'B', 'H'];
-const TON_LEN = { kort: 0.6, normal: 1.0, lang: 1.6 };
+const TON_LEN = { kort: 0.6, normal: 1.0, lang: 1.6 }; // sekunder per ton. 'slag' = ett slag i metronomens tempo
 const T = { master: null, timers: [], playing: false, seq: false, hi: -1 }; // seq = hela listan spelas (inte bara en tangent)
 const tonName = m => TON_NAMN[m % 12] + (Math.floor(m / 12) - 1);
-function tonSet(){ return Object.assign({ oct: 3, len: 'normal', ihop: true, order: 'skriven' }, S.settings.ton || {}); }
-function tonSave(p){ S.settings.ton = { ...tonSet(), ...p }; IDB.put('kv', 'settings', S.settings); }
+function tonSet(){
+  const saved = S.settings.ton || {};
+  const s = Object.assign({ oct: 3, len: 'slag', ihop: true, order: 'skriven' }, saved);
+  if (saved.v !== 2) s.len = 'slag'; // 29 nov: metronomens tempo blev standard
+  return s;
+}
+function tonSave(p){ S.settings.ton = { ...tonSet(), ...p, v: 2 }; IDB.put('kv', 'settings', S.settings); }
 function tonNot(){ return V.open ? S.noter[V.queue[V.qi]] : null; }
 function tonCtx(){
   try {
@@ -2185,8 +2191,9 @@ function tonVoice(ctx, out, midi, t, dur, vol){
   const g = ctx.createGain(); g.connect(out);
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
-  g.gain.exponentialRampToValueAtTime(vol * 0.5, t + 0.3);
-  g.gain.setValueAtTime(vol * 0.5, t + Math.max(0.32, dur - 0.15));
+  const dec = Math.min(0.3, dur * 0.4), rel = Math.min(0.15, dur * 0.25);
+  g.gain.exponentialRampToValueAtTime(vol * 0.5, t + dec);
+  g.gain.setValueAtTime(vol * 0.5, t + Math.max(dec + 0.01, dur - rel));
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, f * 7); lp.connect(g);
   for (const [k, a] of [[1, 1], [2, 0.45], [3, 0.2], [4, 0.1], [5, 0.05]]) {
@@ -2206,7 +2213,9 @@ function tonStop(){
 function tonPlay(list, { single = false } = {}){
   tonStop();
   const ctx = tonCtx(); if (!ctx || !list.length) return;
-  const set = tonSet(), dur = TON_LEN[set.len] || 1;
+  const set = tonSet(), takt = set.len === 'slag';
+  // I metronomens tempo: en ton per slag, ackordet på nästa slag och en hel takt lång
+  const dur = takt ? 60 / M.bpm : TON_LEN[set.len] || 1;
   const master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination); T.master = master;
   const t0 = ctx.currentTime + 0.05; let t = t0;
   const seq = single ? list : (set.order === 'upp' ? [...list].sort((a, b) => a.m - b.m) : set.order === 'ner' ? [...list].sort((a, b) => b.m - a.m) : list);
@@ -2217,8 +2226,8 @@ function tonPlay(list, { single = false } = {}){
     t += single ? 1.2 : dur;
   });
   if (!single && set.ihop && seq.length > 1) {
-    t += 0.2;
-    const hold = Math.max(2, dur * 2.2), vol = 0.32 / Math.sqrt(seq.length);
+    if (!takt) t += 0.2;
+    const hold = takt ? dur * Math.max(2, M.beats || 4) : Math.max(2, dur * 2.2), vol = 0.32 / Math.sqrt(seq.length);
     for (const x of seq) tonVoice(ctx, master, x.m, t, hold, vol);
     T.timers.push(setTimeout(() => { T.hi = 'alla'; renderTon(); }, (t - t0) * 1000));
     t += hold;
@@ -2252,6 +2261,7 @@ function renderTon(){
   $('#tKeys').innerHTML = whites.map((m, i) => `<button class="w${used.has(m) ? ' sel' : ''}" data-k="${m}" style="left:${i * ww}%;width:${ww}%" aria-label="${tonName(m)}">${m % 12 === 0 ? tonName(m) : ''}</button>`).join('') +
     blacks.map(m => { const i = whites.indexOf(m - 1) + 1; return `<button class="b${used.has(m) ? ' sel' : ''}" data-k="${m}" style="left:${i * ww - ww * 0.3}%;width:${ww * 0.6}%" aria-label="${tonName(m)}"></button>`; }).join('');
   $('#tDown').disabled = set.oct <= 1; $('#tUp').disabled = set.oct >= 5;
+  $('#tLenSlag').textContent = `Metronomens tempo (♩ = ${M.bpm})`;
   $('#tOrder').value = set.order; $('#tLen').value = set.len; $('#tIhop').setAttribute('aria-pressed', !!set.ihop);
 }
 // Tangenterna: spelar tonen direkt och lägger till den sist i notens lista
