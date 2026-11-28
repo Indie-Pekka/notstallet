@@ -112,10 +112,10 @@ body.alpha-pad .app{padding-right:44px}
 #pagewrap.anim2{transition:transform .34s cubic-bezier(.2,.75,.25,1)}
 #vflash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:3}
 #pagewrap{transform-origin:0 0}
-#metro{position:absolute;left:12px;bottom:12px;z-index:7;background:rgba(250,248,244,.98);border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 8px 28px rgba(0,0,0,.22);width:min(560px,calc(100vw - 24px));display:flex;flex-direction:column;gap:8px}
-#metro .mrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-#metro .mlab{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
-#metro select{font-size:16px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 6px}
+#metro,#ton{position:absolute;left:12px;bottom:12px;z-index:7;background:rgba(250,248,244,.98);border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 8px 28px rgba(0,0,0,.22);width:min(560px,calc(100vw - 24px));display:flex;flex-direction:column;gap:8px}
+#metro .mrow,#ton .mrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#metro .mlab,#ton .mlab{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+#metro select,#ton select{font-size:16px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 6px}
 #mBpm{width:76px;min-height:44px;font-size:22px;font-weight:600;text-align:center;border:1px solid var(--line);border-radius:9px;background:#fff}
 #mSlider{width:100%;accent-color:var(--acc)}
 #mPlay{min-width:96px}
@@ -125,6 +125,24 @@ body.alpha-pad .app{padding-right:44px}
 #metroDot.hit.acc{background:#c62828}
 #metroDot.fade{transition:background .22s ease-out}
 #vMetro.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#vTon.has{border-color:var(--acc);color:var(--acc);font-weight:600}
+#tPlay{min-width:110px;font-weight:600}
+#tPlay.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:44px}
+.tchip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:#fff;overflow:hidden}
+.tchip button{border:0;background:none;min-height:40px;padding:0 10px;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.tchip button+button{padding:0 10px 0 2px;font-size:15px;font-weight:400;color:var(--muted)}
+.tchip.hi{background:var(--acc);border-color:var(--acc)}
+.tchip.hi button{color:#fff}
+.tempty{color:var(--muted);font-size:15px}
+.kb{position:relative;flex:1;height:132px;min-width:0;touch-action:manipulation}
+.kb .w,.kb .b{position:absolute;top:0;border:1px solid #b9b2a5;border-radius:0 0 7px 7px;padding:0;display:flex;align-items:flex-end;justify-content:center;font-size:12px;color:#8a8376}
+.kb .w{height:100%;background:#fff;z-index:1;padding-bottom:6px}
+.kb .b{height:60%;background:#2a2622;z-index:2;border-color:#2a2622;color:#d8d2c6;padding-bottom:4px;font-size:10px}
+.kb .w.sel{background:#f4d9c9;border-color:var(--acc)}
+.kb .b.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+.kb .down{filter:brightness(.88)}
+.thint{margin:0;font-size:13px;color:var(--muted)}
 #zoomPill{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(250,248,244,.97);border-radius:999px;padding:6px 6px 6px 16px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:6;white-space:nowrap}
 #zoomPill .btn{min-height:38px;padding:6px 12px;font-size:15px}
 #vscroll{position:absolute;right:4px;top:12%;bottom:12%;width:5px;border-radius:3px;background:rgba(0,0,0,.08);pointer-events:none}
@@ -245,6 +263,7 @@ body.alpha-pad .app{padding-right:44px}
       <button class="tb" id="vRedo" title="Gör om">↷</button>
     </div>
     <div class="grp">
+      <button class="tb" id="vTon" title="Toner att ge kören">♪ Toner</button>
       <button class="tb" id="vMetro" title="Metronom">♩ Metronom</button>
       <button class="tb" id="vMore" title="Mer">⋯</button>
     </div>
@@ -284,6 +303,26 @@ body.alpha-pad .app{padding-right:44px}
       <button class="tb" id="mSaveTempo">Spara tempo för noten</button>
     </div>
   </div>
+  <div id="ton" hidden>
+    <div class="mrow">
+      <button class="tb" id="tPlay">▶ Spela</button>
+      <div class="tchips" id="tChips"></div>
+      <span style="flex:1"></span>
+      <button class="tb" id="tClose" title="Dölj panelen">✕</button>
+    </div>
+    <div class="mrow" style="flex-wrap:nowrap">
+      <button class="tb" id="tDown" title="Lägre oktav">‹</button>
+      <div class="kb" id="tKeys"></div>
+      <button class="tb" id="tUp" title="Högre oktav">›</button>
+    </div>
+    <div class="mrow">
+      <label class="mlab">Ordning <select id="tOrder"><option value="skriven">Som du skrev dem</option><option value="upp">Nerifrån och upp</option><option value="ner">Uppifrån och ner</option></select></label>
+      <label class="mlab">Längd <select id="tLen"><option value="kort">Kort</option><option value="normal">Normal</option><option value="lang">Lång</option></select></label>
+      <button class="tb" id="tIhop" aria-pressed="true">Alla ihop sist</button>
+      <button class="tb" id="tClear">Rensa</button>
+    </div>
+    <p class="thint">Tryck på tangenterna för att lägga till toner, högst 8. Tryck på en ton för att höra den, ✕ tar bort den. Tonerna sparas för noten. H = engelska B, B = engelska B♭.</p>
+  </div>
   <div id="zoomPill" hidden><span id="zoomTxt"></span><button class="btn primary" id="zoomSave">Spara för den här noten</button><button class="btn" id="zoomReset">Återställ</button></div>
   <div id="vtoast"></div>
   <div id="vlist" hidden></div>
@@ -308,7 +347,7 @@ import * as pdfjsLib from './pdf.min.mjs';
 
 // 'artifact' = versionen i Claude (molnlagring), 'pwa' = hemskärmsappen (allt sparas på iPaden). Sätts av byggskriptet.
 const APP_MODE = 'pwa';
-const APP_VERSION = '2026.11.28a';
+const APP_VERSION = '2026.11.28b';
 const LOCAL = APP_MODE === 'pwa';
 // 'wix' = medlemsläget på popkörernas hemsida: noter, låtlistor och anteckningar kommer från hemsidan via
 // sidan som bäddar in appen (postMessage). Medlemmen läser och antecknar men laddar inte upp och tar inte bort något.
@@ -471,7 +510,13 @@ function cleanNot(id, d){
     tempo: +d.tempo >= 20 && +d.tempo <= 300 ? Math.round(+d.tempo) : undefined,
     tempoKoll: d.tempoKoll === true ? 1 : (+d.tempoKoll > 0 ? +d.tempoKoll : undefined), // version av avläsningen som har körts
     tempoSrc: d.tempoSrc === 'not' ? 'not' : undefined,
+    toner: cleanToner(d.toner), // toner att ge kören (MIDI-nummer, 60 = C4), i den ordning de skrevs in
     skapad: +d.skapad || 0, uppdaterad: +d.uppdaterad || 0 };
+}
+function cleanToner(a){
+  if (!Array.isArray(a)) return undefined;
+  const out = a.filter(n => Number.isInteger(n) && n >= 21 && n <= 108).slice(0, 8);
+  return out.length ? out : undefined;
 }
 function cleanZoom(z){
   if (!z || typeof z !== 'object') return undefined;
@@ -1887,7 +1932,7 @@ function openViewer(queue, qi, page, listId){
   showPage();
 }
 function closeViewer(){
-  V.open = false; V.token++; hideUndo(); hideSwap(); toolPop(false); $('#zoomPill').hidden = true; mStop(); $('#metro').hidden = true; $('#metroDot').hidden = true; V.zoomFor = null; V.pinch = null; V.touches.clear();
+  V.open = false; V.token++; hideUndo(); hideSwap(); toolPop(false); $('#zoomPill').hidden = true; mStop(); $('#metro').hidden = true; $('#metroDot').hidden = true; tonStop(); $('#ton').hidden = true; V.zoomFor = null; V.pinch = null; V.touches.clear();
   $('#viewer').hidden = true;
   for (const p of pageCache.values()) p.then(r => { r.cv.width = 0; r.cv.height = 0; }).catch(() => {});
   pageCache.clear(); slot.replaceChildren();
@@ -2087,7 +2132,7 @@ function renderMetro(){
   const n = S.noter[V.queue[V.qi]];
   $('#mSaveTempo').textContent = n && n.tempo === M.bpm ? (n.tempoSrc === 'not' ? `✓ ${M.bpm} lästes från noten` : `✓ ${M.bpm} sparat för noten`) : 'Spara tempo för noten';
 }
-$('#vMetro').onclick = () => { const p = $('#metro'); p.hidden = !p.hidden; renderMetro(); };
+$('#vMetro').onclick = () => { const p = $('#metro'); p.hidden = !p.hidden; if (!p.hidden) $('#ton').hidden = true; renderMetro(); };
 $('#mClose').onclick = () => { $('#metro').hidden = true; renderMetro(); };
 $('#mPlay').onclick = () => M.on ? mStop() : mStart();
 $('#mMinus').onclick = () => setBpm(M.bpm - 1);
@@ -2123,6 +2168,119 @@ $('#mSaveTempo').onclick = () => {
   else { n.tempo = M.bpm; delete n.tempoSrc; toast(`Tempo ${M.bpm} sparat för ”${n.titel}”`); }
   writeNot(id); renderMetro();
 };
+/* ---------- Toner: skriv in toner per not och spela upp dem för kören ---------- */
+// Sparas i noten som MIDI-nummer (60 = mittens C = C4) i den ordning de skrevs in.
+// Svenska tonnamn: H = engelska B, B = engelska B♭.
+const TON_NAMN = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'B', 'H'];
+const TON_LEN = { kort: 0.6, normal: 1.0, lang: 1.6 };
+const T = { master: null, timers: [], playing: false, seq: false, hi: -1 }; // seq = hela listan spelas (inte bara en tangent)
+const tonName = m => TON_NAMN[m % 12] + (Math.floor(m / 12) - 1);
+function tonSet(){ return Object.assign({ oct: 3, len: 'normal', ihop: true, order: 'skriven' }, S.settings.ton || {}); }
+function tonSave(p){ S.settings.ton = { ...tonSet(), ...p }; IDB.put('kv', 'settings', S.settings); }
+function tonNot(){ return V.open ? S.noter[V.queue[V.qi]] : null; }
+function tonCtx(){
+  try {
+    if (!M.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) M.ctx = new AC(); }
+    if (M.ctx && M.ctx.resume) M.ctx.resume().catch(() => {});
+  } catch { M.ctx = null; }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} // spela även när iPaden står på ljudlöst
+  return M.ctx;
+}
+// Pianoliknande ton: snabb attack, klingar av till en jämn nivå så att tonhöjden hörs hela tiden
+function tonVoice(ctx, out, midi, t, dur, vol){
+  const f = 440 * Math.pow(2, (midi - 69) / 12);
+  const g = ctx.createGain(); g.connect(out);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(vol * 0.5, t + 0.3);
+  g.gain.setValueAtTime(vol * 0.5, t + Math.max(0.32, dur - 0.15));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, f * 7); lp.connect(g);
+  for (const [k, a] of [[1, 1], [2, 0.45], [3, 0.2], [4, 0.1], [5, 0.05]]) {
+    if (f * k > 12000) continue;
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = f * k; og.gain.value = a;
+    o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + 0.05);
+  }
+}
+function tonStop(){
+  for (const x of T.timers) clearTimeout(x); T.timers = [];
+  if (T.master && M.ctx) { const m = T.master; try { m.gain.setTargetAtTime(0, M.ctx.currentTime, 0.02); } catch {} setTimeout(() => { try { m.disconnect(); } catch {} }, 300); }
+  T.master = null; T.playing = false; T.seq = false; T.hi = -1;
+  if ($('#ton') && !$('#ton').hidden) renderTon();
+}
+// Spela toner: en i taget, sedan (om valt) alla ihop. hiIdx = index i notens lista, för att lysa upp tonen som spelas.
+function tonPlay(list, { single = false } = {}){
+  tonStop();
+  const ctx = tonCtx(); if (!ctx || !list.length) return;
+  const set = tonSet(), dur = TON_LEN[set.len] || 1;
+  const master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination); T.master = master;
+  const t0 = ctx.currentTime + 0.05; let t = t0;
+  const seq = single ? list : (set.order === 'upp' ? [...list].sort((a, b) => a.m - b.m) : set.order === 'ner' ? [...list].sort((a, b) => b.m - a.m) : list);
+  T.playing = true; T.seq = !single;
+  seq.forEach(x => {
+    tonVoice(ctx, master, x.m, t, single ? 1.2 : dur, 0.32);
+    T.timers.push(setTimeout(() => { T.hi = x.i; renderTon(); }, (t - t0) * 1000));
+    t += single ? 1.2 : dur;
+  });
+  if (!single && set.ihop && seq.length > 1) {
+    t += 0.2;
+    const hold = Math.max(2, dur * 2.2), vol = 0.32 / Math.sqrt(seq.length);
+    for (const x of seq) tonVoice(ctx, master, x.m, t, hold, vol);
+    T.timers.push(setTimeout(() => { T.hi = 'alla'; renderTon(); }, (t - t0) * 1000));
+    t += hold;
+  }
+  T.timers.push(setTimeout(() => { T.playing = false; T.seq = false; T.hi = -1; T.master = null; renderTon(); }, (t - t0) * 1000 + 80));
+  renderTon();
+}
+function tonEdit(fn){
+  const id = V.queue[V.qi], n = S.noter[id]; if (!n) return;
+  const a = [...(n.toner || [])]; fn(a);
+  n.toner = a.length ? a.slice(0, 8) : undefined; if (!n.toner) delete n.toner;
+  writeNot(id); renderTon();
+}
+function renderTon(){
+  const n = tonNot(), toner = (n && n.toner) || [];
+  const vb = $('#vTon');
+  vb.classList.toggle('has', toner.length > 0);
+  vb.textContent = toner.length ? '♪ ' + toner.slice(0, 4).map(tonName).join(' ') + (toner.length > 4 ? ' …' : '') : '♪ Toner';
+  if ($('#ton').hidden) return;
+  const set = tonSet();
+  $('#tPlay').textContent = T.seq ? '■ Stopp' : '▶ Spela'; $('#tPlay').classList.toggle('on', T.seq);
+  $('#tPlay').disabled = !toner.length && !T.seq;
+  $('#tChips').innerHTML = toner.length ? toner.map((m, i) => `<span class="tchip${T.hi === i || T.hi === 'alla' ? ' hi' : ''}"><button data-tp="${i}" title="Spela ${tonName(m)}">${tonName(m)}</button><button data-tx="${i}" title="Ta bort ${tonName(m)}" aria-label="Ta bort ${tonName(m)}">✕</button></span>`).join('')
+    : `<span class="tempty">Inga toner för noten än</span>`;
+  $('#tChips').querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { const i = +b.dataset.tp; tonPlay([{ m: toner[i], i }], { single: true }); });
+  $('#tChips').querySelectorAll('[data-tx]').forEach(b => b.onclick = () => { tonStop(); tonEdit(a => a.splice(+b.dataset.tx, 1)); });
+  // Klaviatur: två oktaver + C från startoktaven
+  const start = 12 * (set.oct + 1), whites = [], blacks = [];
+  for (let m = start; m <= start + 24; m++) ([1, 3, 6, 8, 10].includes(m % 12) ? blacks : whites).push(m);
+  const ww = 100 / whites.length, used = new Set(toner);
+  $('#tKeys').innerHTML = whites.map((m, i) => `<button class="w${used.has(m) ? ' sel' : ''}" data-k="${m}" style="left:${i * ww}%;width:${ww}%" aria-label="${tonName(m)}">${m % 12 === 0 ? tonName(m) : ''}</button>`).join('') +
+    blacks.map(m => { const i = whites.indexOf(m - 1) + 1; return `<button class="b${used.has(m) ? ' sel' : ''}" data-k="${m}" style="left:${i * ww - ww * 0.3}%;width:${ww * 0.6}%" aria-label="${tonName(m)}"></button>`; }).join('');
+  $('#tDown').disabled = set.oct <= 1; $('#tUp').disabled = set.oct >= 5;
+  $('#tOrder').value = set.order; $('#tLen').value = set.len; $('#tIhop').setAttribute('aria-pressed', !!set.ihop);
+}
+// Tangenterna: spelar tonen direkt och lägger till den sist i notens lista
+$('#tKeys').addEventListener('pointerdown', e => {
+  const k = e.target.closest('[data-k]'); if (!k) return;
+  e.preventDefault();
+  const m = +k.dataset.k, n = tonNot(); if (!n) return;
+  if ((n.toner || []).length >= 8) { toast('Högst 8 toner per not'); return; }
+  tonPlay([{ m, i: (n.toner || []).length }], { single: true });
+  tonEdit(a => a.push(m));
+  k.classList.add('down'); setTimeout(() => k.classList.remove('down'), 160);
+});
+$('#vTon').onclick = () => { const p = $('#ton'); p.hidden = !p.hidden; if (!p.hidden) { $('#metro').hidden = true; renderMetro(); } else tonStop(); renderTon(); };
+$('#tClose').onclick = () => { $('#ton').hidden = true; renderTon(); };
+$('#tPlay').onclick = () => { if (T.seq) { tonStop(); return; } const toner = (tonNot() || {}).toner || []; tonPlay(toner.map((m, i) => ({ m, i }))); };
+$('#tDown').onclick = () => { tonSave({ oct: Math.max(1, tonSet().oct - 1) }); renderTon(); };
+$('#tUp').onclick = () => { tonSave({ oct: Math.min(5, tonSet().oct + 1) }); renderTon(); };
+$('#tOrder').onchange = e => { tonSave({ order: e.target.value }); };
+$('#tLen').onchange = e => { tonSave({ len: e.target.value }); };
+$('#tIhop').onclick = () => { tonSave({ ihop: !tonSet().ihop }); renderTon(); };
+$('#tClear').onclick = () => { const n = tonNot(); if (!n || !(n.toner || []).length) return; confirmBox('Rensa tonerna?', `Alla toner för ”${esc(n.titel)}” tas bort.`, 'Rensa', () => { tonStop(); tonEdit(a => a.splice(0)); }); };
+
 // Läs av en tempoangivelse (t.ex. "♩ = 98") högst upp på första sidan – bara första gången noten öppnas.
 // MuseScore lägger ofta varje tecken som en egen textbit, så bitarna fogas ihop efter hur nära de står.
 const TEMPO_V = 2;
@@ -2327,6 +2485,7 @@ function updateBar(){
   const n = S.noter[V.queue[V.qi]];
   $('#vTitle').innerHTML = esc(n ? n.titel : '') + (V.queue.length > 1 ? `<small>${V.qi + 1} av ${V.queue.length}${V.listId && S.listor[V.listId] ? ' · ' + esc(S.listor[V.listId].namn) : ''}</small>` : '');
   $('#vPage').textContent = `${V.page > 0 ? V.page : '–'} / ${V.numPages || '–'}`;
+  renderTon();
   document.querySelectorAll('#toolGrp [data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === V.tool));
   const cols = V.tool === 'hl' ? HL_COLORS : COLORS, cur = V.tool === 'hl' ? V.hlColor : V.penColor;
   const styled = V.tool === 'pen' || V.tool === 'hl';
@@ -2863,7 +3022,7 @@ stage.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- Medlemsläget: bara det medlemmen ska kunna ---------- */
 function setupMemberUi(){
-  for (const s of ['#addBtn', '#tabVer', '#selBtn', '#fsBtn', '#newListBtn', '#newFolderBtn', '#korFoldersBtn']) $(s).hidden = true;
+  for (const s of ['#addBtn', '#tabVer', '#selBtn', '#fsBtn', '#newListBtn', '#newFolderBtn', '#korFoldersBtn', '#vTon']) $(s).hidden = true;
   const back = document.createElement('button');
   back.className = 'btn'; back.id = 'backBtn'; back.textContent = '‹ Tillbaka'; back.title = 'Tillbaka till låtsidan';
   back.onclick = closeMember;
