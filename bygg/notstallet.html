@@ -63,6 +63,8 @@ header.top h1{font-size:24px;margin:0;letter-spacing:-.01em;flex:1}
 .row.done .t,.row.done .s{opacity:.55}
 .secthead{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:14px 14px 6px}
 .row.sel{background:var(--acc-soft)}
+.ldselbar{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:10px 0 6px;box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.ldselbar .cnt{font-weight:600;margin-right:4px}
 .handle{width:44px;align-self:stretch;display:grid;place-items:center;color:var(--muted);font-size:24px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .row.dragging{position:relative;z-index:5;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:10px}
 .row.shifting{transition:transform .15s ease}
@@ -328,6 +330,7 @@ body.alpha-pad .app{padding-right:44px}
   <span style="flex:1"></span>
   <button class="btn" id="selCancel">Avbryt</button>
   <button class="btn" id="selShare">⇪ Dela pdf</button>
+  <button class="btn" id="selKor">Sätt kör…</button>
   <button class="btn primary" id="selAdd">Lägg till i kör / låtlista…</button>
 </div>
 
@@ -412,7 +415,7 @@ const S = {
   flushing: false, flushAgain: false, retryTimer: null, lastError: '',
   tab: 'noter', search: '', korFilter: '', openList: null,
   settings: { pencilDraws: true, fillWidth: true },
-  selMode: false, sel: [],
+  selMode: false, sel: [], ldSel: null, // ldSel = { list, ids } när man väljer noter i en låtlista
 };
 
 /* ---------- Synk: allt skrivs lokalt först, sedan till molnet ---------- */
@@ -1115,13 +1118,14 @@ function renderSelBar(){
   S.sel = S.sel.filter(id => S.noter[id]);
   $('#selBar').hidden = !S.selMode || S.tab !== 'noter';
   $('#selCount').textContent = S.sel.length ? `${S.sel.length} ${S.sel.length === 1 ? 'not vald' : 'noter valda'}` : 'Tryck på noterna du vill välja';
-  $('#selAdd').disabled = !S.sel.length; $('#selShare').disabled = !S.sel.length;
+  $('#selAdd').disabled = !S.sel.length; $('#selShare').disabled = !S.sel.length; $('#selKor').disabled = !S.sel.length;
 }
 $('#selBtn').onclick = () => setSelMode(!S.selMode);
 $('#selCancel').onclick = () => setSelMode(false);
 $('#selAll').onclick = () => { const vis = sortedNoter(S.search, S.korFilter, S.notInList).map(n => n.id); S.sel = [...S.sel, ...vis.filter(id => !S.sel.includes(id))]; renderNoter(); renderSelBar(); };
 $('#selAdd').onclick = () => bulkAdd([...S.sel]);
 $('#selShare').onclick = () => shareNotes([...S.sel]);
+$('#selKor').onclick = () => korDialog([...S.sel], () => { setSelMode(false); render(); });
 
 // Dela pdf:er (t.ex. till pianisten): filerna hämtas först, sedan öppnas iPadens dela-ruta med ett tryck.
 // Safari kräver att dela-rutan öppnas direkt av ett tryck, därför två steg. Appens anteckningar följer inte med.
@@ -1360,6 +1364,7 @@ function renderListDetail(){
       <button class="btn" id="ldBack">‹ ${S.openFolder && S.mappar[S.openFolder] ? esc(S.mappar[S.openFolder].namn) : 'Alla låtlistor'}</button>
       <span style="flex:1"></span>
       ${LOCAL ? '' : '<button class="btn" id="ldOffline">Spara offline</button>'}
+      <button class="btn" id="ldSel" title="Välj noter och sätt kör">Välj flera</button>
       <button class="btn primary" id="ldPlay">▶ Spela</button>
     </div>
     <div class="grid2">
@@ -1375,8 +1380,9 @@ function renderListDetail(){
       <span style="flex:1"></span>
       <button class="btn danger" id="ldDelete">Ta bort låtlistan</button>
     </div>`;
-  $('#ldBack').onclick = () => { S.openList = null; renderListor(); };
+  $('#ldBack').onclick = () => { S.openList = null; S.ldSel = null; renderListor(); };
   $('#ldPlay').onclick = () => playList(l.id);
+  $('#ldSel').onclick = () => { S.ldSel = ldSelOn() ? null : { list: l.id, ids: new Set() }; renderListItems(); };
   if ($('#ldOffline')) $('#ldOffline').onclick = () => makeOffline(l.verk.filter(id => S.noter[id]), l.namn);
   $('#ldName').onchange = e => { const m = S.listor[l.id]; if (!m) return; m.namn = e.target.value.trim() || 'Låtlista'; writeList(l.id); };
   $('#ldFolder').onchange = e => { const m = S.listor[l.id]; if (!m) return; m.mapp = e.target.value; writeList(l.id); toast2(m.mapp ? `Flyttad till ”${S.mappar[m.mapp].namn}”` : 'Ligger nu utanför mapparna'); };
@@ -1391,17 +1397,84 @@ function renderListDetail(){
 function renderListItems(){
   if (S.dragging || MEMBER) return;
   const l = S.listor[S.openList]; const el = $('#ldItems'); if (!el || !l) return;
+  if ($('#ldSel')) $('#ldSel').textContent = ldSelOn() ? 'Klar' : 'Välj flera';
   if (!l.verk.length) { el.innerHTML = `<div class="empty">Listan är tom. Lägg till noter från biblioteket.</div>`; return; }
+  if (ldSelOn()) { renderListSelect(l, el); return; }
   el.innerHTML = l.verk.map((id, i) => {
     const n = S.noter[id];
     return `<div class="row"><span class="handle" data-drag="${i}" title="Dra för att flytta">≡</span><span class="num">${i + 1}.</span><button class="main" data-i="${i}"><div class="t">${esc(n ? n.titel : 'Borttagen not')}</div><div class="s">${n ? notSub(n) : ''}</div></button>` +
-      (n ? `<button class="iconbtn" data-rn="${esc(id)}" title="Byt namn på noten">✎</button>` : '') +
+      (n ? `<button class="iconbtn" data-rn="${esc(id)}" title="Ändra namn och körer">✎</button>` : '') +
       `<button class="iconbtn" data-rm="${i}" title="Ta bort ur listan">✕</button></div>`;
   }).join('');
   el.querySelectorAll('[data-i]').forEach(b => b.onclick = () => playList(l.id, +b.dataset.i));
   el.querySelectorAll('[data-drag]').forEach(h => h.addEventListener('pointerdown', e => startListDrag(e, h, +h.dataset.drag, l.id)));
-  el.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => renameNot(b.dataset.rn, renderListItems));
+  el.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => editNot(b.dataset.rn));
   el.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const m = S.listor[l.id]; if (!m) return; m.verk = m.verk.filter((_, k) => k !== +b.dataset.rm); writeList(l.id); renderListItems(); });
+}
+
+/* ---------- Välja noter i en låtlista och sätta kör ---------- */
+function ldSelOn(){ return !!(S.ldSel && S.ldSel.list === S.openList && !MEMBER); }
+function renderListSelect(l, el){
+  const sel = S.ldSel.ids;
+  const ids = [...new Set(l.verk)].filter(id => S.noter[id]);
+  for (const id of [...sel]) if (!ids.includes(id)) sel.delete(id);
+  el.innerHTML = `<div class="ldselbar">
+      <span class="cnt">${sel.size ? `${sel.size} ${sel.size === 1 ? 'vald' : 'valda'}` : 'Tryck på noterna'}</span>
+      <button class="btn small" data-a="alla">Markera alla</button>
+      <button class="btn small" data-a="utan">Välj de utan kör</button>
+      <span style="flex:1"></span>
+      <button class="btn small" data-a="avbryt">Avbryt</button>
+      <button class="btn small primary" data-a="kor" ${sel.size ? '' : 'disabled'}>Sätt kör…</button>
+    </div>` +
+    l.verk.map((id, i) => {
+      const n = S.noter[id]; if (!n) return '';
+      const on = sel.has(id);
+      return `<div class="row${on ? ' sel' : ''}"><span class="check${on ? ' on' : ''}">${on ? '✓' : ''}</span><span class="num">${i + 1}.</span><button class="main" data-pk="${esc(id)}"><div class="t">${esc(n.titel)}</div><div class="s">${notSub(n)}</div></button></div>`;
+    }).join('');
+  el.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const id = b.dataset.pk; sel.has(id) ? sel.delete(id) : sel.add(id); renderListItems(); });
+  el.querySelector('[data-a="alla"]').onclick = () => { ids.forEach(id => sel.add(id)); renderListItems(); };
+  el.querySelector('[data-a="utan"]').onclick = () => { sel.clear(); ids.filter(id => !korerOf(S.noter[id]).length).forEach(id => sel.add(id)); renderListItems(); if (!sel.size) toast2('Alla noter i listan har en kör'); };
+  el.querySelector('[data-a="avbryt"]').onclick = () => { S.ldSel = null; renderListItems(); };
+  el.querySelector('[data-a="kor"]').onclick = () => korDialog([...sel], () => { S.ldSel = null; render(); });
+}
+// Sätt kör på en eller flera noter: lägg till, ta bort eller byt ut
+function korDialog(ids, done){
+  ids = ids.filter(id => S.noter[id]); if (!ids.length) return;
+  const count = {}; let none = 0;
+  for (const id of ids) { const k = korerOf(S.noter[id]); if (!k.length) none++; k.forEach(x => count[x] = (count[x] || 0) + 1); }
+  const now = [...Object.entries(count).map(([k, c]) => `${k} (${c})`), ...(none ? [`ingen kör (${none})`] : [])].join(', ');
+  const one = ids.length === 1;
+  let mode = 'add';
+  openModal(`<h2>${one ? 'Körer för ”' + esc(S.noter[ids[0]].titel) + '”' : `Körer för ${ids.length} noter`}</h2>
+    ${one ? '' : `<p style="margin:0 0 8px;font-size:14px;color:var(--muted)">Nu: ${esc(now)}</p>
+    <div class="chips" id="kdMode" style="margin:0 0 6px"></div>`}
+    <div class="field">Körer<div id="kdKor"></div></div>
+    <div class="actions"><button class="btn" id="kdNo">Avbryt</button><button class="btn primary" id="kdOk">Spara</button></div>`);
+  const picker = korPicker($('#kdKor'), one ? korerOf(S.noter[ids[0]]) : []);
+  const drawMode = () => {
+    if (one) return;
+    const opts = [['add', 'Lägg till'], ['remove', 'Ta bort'], ['set', 'Byt ut alla körer']];
+    $('#kdMode').innerHTML = opts.map(([v, t]) => `<button type="button" class="chip" data-m="${v}" aria-pressed="${mode === v}">${mode === v ? '✓ ' : ''}${t}</button>`).join('');
+    $('#kdMode').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; drawMode(); });
+  };
+  drawMode();
+  $('#kdNo').onclick = closeModal;
+  $('#kdOk').onclick = () => {
+    const pick = picker.get();
+    if (!one && mode !== 'set' && !pick.length) { toast2('Välj en kör först'); return; }
+    const rank = k => KORER.includes(k) ? KORER.indexOf(k) : 99;
+    let changed = 0;
+    for (const id of ids) {
+      const n = S.noter[id]; if (!n) continue;
+      const before = korerOf(n);
+      let after = one || mode === 'set' ? pick : mode === 'add' ? [...new Set([...before, ...pick])] : before.filter(k => !pick.includes(k));
+      after = [...after].sort((x, y) => rank(x) - rank(y) || collator.compare(x, y));
+      if (after.join('|') !== before.join('|')) { n.korer = after; writeNot(id); changed++; }
+    }
+    closeModal();
+    toast2(changed ? `Körerna ändrade på ${changed} ${changed === 1 ? 'not' : 'noter'}` : 'Inget behövde ändras');
+    if (done) done(); else render();
+  };
 }
 
 // Dra och släpp i låtlistan (fungerar med finger, penna och mus)
