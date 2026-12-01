@@ -119,7 +119,7 @@ body.alpha-pad .app{padding-right:44px}
 #metroDot.hit{background:#1f1c18;transition:none}
 #metroDot.hit.acc{background:#c62828}
 #metroDot.fade{transition:background .22s ease-out}
-#vMetro.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#vMetro.on,#vPiano.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 #vTon.has{border-color:var(--acc);color:var(--acc);font-weight:600}
 #tPlay{min-width:110px;font-weight:600}
 #tPlay.on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -138,6 +138,15 @@ body.alpha-pad .app{padding-right:44px}
 .kb .b.sel{background:var(--acc);border-color:var(--acc);color:#fff}
 .kb .down{filter:brightness(.88)}
 .thint{margin:0;font-size:13px;color:var(--muted)}
+#piano{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(250,248,244,.99);border-top:1px solid var(--line);box-shadow:0 -8px 28px rgba(0,0,0,.18);padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#piano .prow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#piano .ptitle{font-weight:700;font-size:17px}
+#pNow{min-width:120px;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--acc)}
+#pNow.old{color:var(--muted);font-weight:600}
+#piano .kb{flex:none;height:min(190px,24vh);touch-action:none}
+#piano select{font-size:16px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#fff}
+.kb .on{filter:brightness(.82)}
+.kb .w.on{background:#f4d9c9}
 #zoomPill{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(250,248,244,.97);border-radius:999px;padding:6px 6px 6px 16px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:6;white-space:nowrap}
 #zoomPill .btn{min-height:38px;padding:6px 12px;font-size:15px}
 #vscroll{position:absolute;right:4px;top:12%;bottom:12%;width:5px;border-radius:3px;background:rgba(0,0,0,.08);pointer-events:none}
@@ -190,6 +199,7 @@ body.alpha-pad .app{padding-right:44px}
 <div class="app" id="app">
   <header class="top">
     <h1>Notstället</h1>
+    <button class="btn" id="pianoBtn" title="Fritt piano – spela toner utan att spara dem">🎹 Piano</button>
     <button class="btn" id="fsBtn" title="Helskärm">⤢ Helskärm</button>
     <button class="btn primary" id="addBtn">＋ Lägg till noter</button>
     <input type="file" id="fileIn" accept="application/pdf,.pdf" multiple hidden>
@@ -259,6 +269,7 @@ body.alpha-pad .app{padding-right:44px}
     </div>
     <div class="grp">
       <button class="tb" id="vTon" title="Toner att ge kören">♪ Toner</button>
+      <button class="tb" id="vPiano" title="Fritt piano – spela toner utan att spara dem">🎹</button>
       <button class="tb" id="vMetro" title="Metronom">♩ Metronom</button>
       <button class="tb" id="vMore" title="Mer">⋯</button>
     </div>
@@ -322,6 +333,19 @@ body.alpha-pad .app{padding-right:44px}
   <div id="zoomPill" hidden><span id="zoomTxt"></span><button class="btn primary" id="zoomSave">Spara för den här noten</button><button class="btn" id="zoomReset">Återställ</button></div>
   <div id="vtoast"></div>
   <div id="vlist" hidden></div>
+</div>
+
+<div id="piano" hidden>
+  <div class="prow">
+    <span class="ptitle">🎹 Piano</span>
+    <span id="pNow" class="old">–</span>
+    <span style="flex:1"></span>
+    <button class="btn small" id="pDown" title="Lägre oktav">‹ Lägre</button>
+    <button class="btn small" id="pUp" title="Högre oktav">Högre ›</button>
+    <select id="pLjud" title="Ljud"><option value="piano">Piano</option><option value="pipa">Stämpipa</option></select>
+    <button class="btn small" id="pClose" title="Stäng pianot">✕</button>
+  </div>
+  <div class="kb" id="pKeys"></div>
 </div>
 
 <div id="selBar" hidden>
@@ -2236,6 +2260,15 @@ $('#mSaveTempo').onclick = () => {
   else { n.tempo = M.bpm; delete n.tempoSrc; toast(`Tempo ${M.bpm} sparat för ”${n.titel}”`); }
   writeNot(id); renderMetro();
 };
+// Klaviatur (tonpanelen och pianot): oktaver från start (MIDI) + C överst, valda tangenter markeras
+function kbHTML(start, octaves, used){
+  const whites = [], blacks = [];
+  for (let m = start; m <= start + 12 * octaves; m++) ([1, 3, 6, 8, 10].includes(m % 12) ? blacks : whites).push(m);
+  const ww = 100 / whites.length;
+  return whites.map((m, i) => `<button class="w${used.has(m) ? ' sel' : ''}" data-k="${m}" style="left:${i * ww}%;width:${ww}%" aria-label="${tonName(m)}">${m % 12 === 0 ? tonName(m) : ''}</button>`).join('') +
+    blacks.map(m => { const i = whites.indexOf(m - 1) + 1; return `<button class="b${used.has(m) ? ' sel' : ''}" data-k="${m}" style="left:${i * ww - ww * 0.3}%;width:${ww * 0.6}%" aria-label="${tonName(m)}"></button>`; }).join('');
+}
+
 /* ---------- Toner: skriv in toner per not och spela upp dem för kören ---------- */
 // Sparas i noten som MIDI-nummer (60 = mittens C = C4) i den ordning de skrevs in.
 // Svenska tonnamn: H = engelska B, B = engelska B♭.
@@ -2368,11 +2401,7 @@ function renderTon(){
   $('#tChips').querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { const i = +b.dataset.tp; tonPlay([{ m: toner[i], i }], { single: true }); });
   $('#tChips').querySelectorAll('[data-tx]').forEach(b => b.onclick = () => { tonStop(); tonEdit(a => a.splice(+b.dataset.tx, 1)); });
   // Klaviatur: två oktaver + C från startoktaven
-  const start = 12 * (set.oct + 1), whites = [], blacks = [];
-  for (let m = start; m <= start + 24; m++) ([1, 3, 6, 8, 10].includes(m % 12) ? blacks : whites).push(m);
-  const ww = 100 / whites.length, used = new Set(toner);
-  $('#tKeys').innerHTML = whites.map((m, i) => `<button class="w${used.has(m) ? ' sel' : ''}" data-k="${m}" style="left:${i * ww}%;width:${ww}%" aria-label="${tonName(m)}">${m % 12 === 0 ? tonName(m) : ''}</button>`).join('') +
-    blacks.map(m => { const i = whites.indexOf(m - 1) + 1; return `<button class="b${used.has(m) ? ' sel' : ''}" data-k="${m}" style="left:${i * ww - ww * 0.3}%;width:${ww * 0.6}%" aria-label="${tonName(m)}"></button>`; }).join('');
+  $('#tKeys').innerHTML = kbHTML(12 * (set.oct + 1), 2, new Set(toner));
   $('#tDown').disabled = set.oct <= 1; $('#tUp').disabled = set.oct >= 5;
   $('#tLenSlag').textContent = `Metronomens tempo (♩ = ${M.bpm})`;
   $('#tLjudLab').hidden = !PIANO_OK; $('#tCredit').hidden = !PIANO_OK; $('#tLjud').value = set.ljud;
@@ -2396,7 +2425,7 @@ function tonPreload(){
   for (let m = start; m <= start + 24; m++) ms.push(m);
   pianoLoad(ctx, ms).catch(() => {});
 }
-$('#vTon').onclick = () => { const p = $('#ton'); p.hidden = !p.hidden; if (!p.hidden) { $('#metro').hidden = true; renderMetro(); tonPreload(); } else tonStop(); renderTon(); };
+$('#vTon').onclick = () => { const p = $('#ton'); p.hidden = !p.hidden; if (!p.hidden) { $('#metro').hidden = true; renderMetro(); tonPreload(); if (!$('#piano').hidden) openPiano(false); } else tonStop(); renderTon(); };
 $('#tClose').onclick = () => { $('#ton').hidden = true; renderTon(); };
 $('#tPlay').onclick = () => { if (T.seq) { tonStop(); return; } const toner = (tonNot() || {}).toner || []; tonPlay(toner.map((m, i) => ({ m, i }))); };
 $('#tDown').onclick = () => { tonSave({ oct: Math.max(1, tonSet().oct - 1) }); renderTon(); tonPreload(); };
@@ -2406,6 +2435,107 @@ $('#tLen').onchange = e => { tonSave({ len: e.target.value }); };
 $('#tLjud').onchange = e => { tonSave({ ljud: e.target.value }); PIANO.failed = false; if (e.target.value === 'piano') tonPreload(); };
 $('#tIhop').onclick = () => { tonSave({ ihop: !tonSet().ihop }); renderTon(); };
 $('#tClear').onclick = () => { const n = tonNot(); if (!n || !(n.toner || []).length) return; confirmBox('Rensa tonerna?', `Alla toner för ”${esc(n.titel)}” tas bort.`, 'Rensa', () => { tonStop(); tonEdit(a => a.splice(0)); }); };
+
+/* ---------- Fritt piano: spela toner utan att något sparas på noten ---------- */
+// Tonen låter så länge man håller tangenten (flera fingrar = ackord, dra över tangenterna = glissando).
+// Samma ljud som Toner (Piano/Stämpipa). Inte i medlemsläget.
+const P = { held: new Map(), out: null, last: [] };
+function pianoSet(){ return Object.assign({ oct: 3 }, S.settings.piano || {}); }
+function pianoOctaves(){ return window.innerWidth >= 1000 ? 4 : window.innerWidth >= 700 ? 3 : 2; }
+function pianoStart(){ const n = pianoOctaves(), o = pianoSet().oct; return 12 * (Math.max(1, Math.min(8 - n, o)) + 1); } // C1 … C8
+function pianoOut(ctx){
+  if (P.out && P.out.context === ctx) return P.out;
+  const g = ctx.createGain(); g.gain.value = 0.9;
+  try { const c = ctx.createDynamicsCompressor(); c.threshold.value = -10; c.knee.value = 8; c.ratio.value = 6; g.connect(c); c.connect(ctx.destination); } catch { g.connect(ctx.destination); }
+  return (P.out = g);
+}
+// Starta en hållen ton – returnerar en funktion som släpper den
+function holdVoice(midi){
+  const ctx = tonCtx(); if (!ctx) return () => {};
+  const out = pianoOut(ctx), t = ctx.currentTime + 0.003;
+  const piano = PIANO_OK && tonSet().ljud === 'piano' && !PIANO.failed;
+  const { s, name } = pianoSample(midi), buf = piano ? PIANO.bufs.get(name) : null;
+  const g = ctx.createGain(); g.connect(out);
+  const stops = [];
+  if (buf) {
+    const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = Math.pow(2, (midi - s) / 12);
+    g.gain.setValueAtTime(0.9, t); src.connect(g); src.start(t); stops.push(src);
+  } else {
+    if (piano) pianoLoad(ctx, [midi]).catch(() => {}); // läses in till nästa gång
+    const f = 440 * Math.pow(2, (midi - 69) / 12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.012); g.gain.exponentialRampToValueAtTime(0.16, t + 0.3);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, f * 7); lp.connect(g);
+    for (const [k, a] of [[1, 1], [2, 0.45], [3, 0.2], [4, 0.1], [5, 0.05]]) {
+      if (f * k > 12000) continue;
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.value = f * k; og.gain.value = a; o.connect(og); og.connect(lp); o.start(t); stops.push(o);
+    }
+  }
+  return () => {
+    const now = ctx.currentTime;
+    try { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now); g.gain.setTargetAtTime(0, now, 0.08); } catch {}
+    for (const x of stops) { try { x.stop(now + 0.6); } catch {} }
+  };
+}
+function renderPianoNow(){
+  const held = [...P.held.values()].map(h => h.m).sort((a, b) => a - b);
+  $('#pNow').textContent = (held.length ? held : P.last).map(tonName).join(' · ') || '–';
+  $('#pNow').classList.toggle('old', !held.length);
+}
+function renderPiano(){
+  if ($('#piano').hidden) return;
+  const start = pianoStart(), n = pianoOctaves();
+  $('#pKeys').innerHTML = kbHTML(start, n, new Set());
+  $('#pDown').disabled = start <= 24; $('#pUp').disabled = start + 12 * n >= 108;
+  $('#pLjud').value = tonSet().ljud; $('#pLjud').hidden = !PIANO_OK;
+  renderPianoNow();
+}
+function pianoPreload(){
+  if (!PIANO_OK || tonSet().ljud !== 'piano') return;
+  const ctx = tonCtx(); if (!ctx) return;
+  const start = pianoStart(), ms = []; for (let m = start; m <= start + 12 * pianoOctaves(); m++) ms.push(m);
+  pianoLoad(ctx, ms).catch(() => {});
+}
+function pianoKeyDown(pid, el){
+  const old = P.held.get(pid); if (old && old.el === el) return;
+  if (old) { old.release(); old.el.classList.remove('on'); }
+  const m = +el.dataset.k;
+  P.held.set(pid, { m, el, release: holdVoice(m) });
+  P.last = [...P.held.values()].map(h => h.m).sort((a, b) => a - b); // det som låter när en tangent trycks ner står kvar efteråt
+  el.classList.add('on'); renderPianoNow();
+}
+function pianoKeyUp(pid){
+  const h = P.held.get(pid); if (!h) return;
+  h.release(); h.el.classList.remove('on'); P.held.delete(pid); renderPianoNow();
+}
+function pianoReleaseAll(){ for (const pid of [...P.held.keys()]) pianoKeyUp(pid); }
+const pianoKb = $('#pKeys');
+pianoKb.addEventListener('pointerdown', e => {
+  const k = e.target.closest('[data-k]'); if (!k) return;
+  e.preventDefault();
+  try { pianoKb.setPointerCapture(e.pointerId); } catch {}
+  pianoKeyDown(e.pointerId, k);
+});
+pianoKb.addEventListener('pointermove', e => {
+  if (!P.held.has(e.pointerId)) return;
+  const k = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#pKeys [data-k]');
+  if (k) pianoKeyDown(e.pointerId, k); // glissando: nästa tangent
+});
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pianoKb.addEventListener(t, e => pianoKeyUp(e.pointerId));
+pianoKb.addEventListener('contextmenu', e => e.preventDefault());
+function openPiano(on){
+  const p = $('#piano'); p.hidden = !on;
+  if (on) { $('#ton').hidden = true; tonStop(); renderTon(); renderPiano(); pianoPreload(); document.body.style.paddingBottom = p.offsetHeight + 'px'; }
+  else { pianoReleaseAll(); document.body.style.paddingBottom = S.selMode ? '90px' : ''; }
+  $('#vPiano').classList.toggle('on', on);
+}
+$('#pianoBtn').onclick = () => openPiano($('#piano').hidden);
+$('#vPiano').onclick = () => openPiano($('#piano').hidden);
+$('#pClose').onclick = () => openPiano(false);
+$('#pDown').onclick = () => { pianoReleaseAll(); S.settings.piano = { ...pianoSet(), oct: Math.max(1, pianoStart() / 12 - 2) }; IDB.put('kv', 'settings', S.settings); renderPiano(); pianoPreload(); };
+$('#pUp').onclick = () => { pianoReleaseAll(); S.settings.piano = { ...pianoSet(), oct: Math.min(8 - pianoOctaves(), pianoStart() / 12) }; IDB.put('kv', 'settings', S.settings); renderPiano(); pianoPreload(); };
+$('#pLjud').onchange = e => { tonSave({ ljud: e.target.value }); PIANO.failed = false; pianoPreload(); };
+window.addEventListener('resize', () => { if (!$('#piano').hidden) { pianoReleaseAll(); renderPiano(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pianoReleaseAll(); });
 
 // Läs av en tempoangivelse (t.ex. "♩ = 98") högst upp på första sidan – bara första gången noten öppnas.
 // MuseScore lägger ofta varje tecken som en egen textbit, så bitarna fogas ihop efter hur nära de står.
@@ -3148,7 +3278,7 @@ stage.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- Medlemsläget: bara det medlemmen ska kunna ---------- */
 function setupMemberUi(){
-  for (const s of ['#addBtn', '#tabVer', '#selBtn', '#fsBtn', '#newListBtn', '#newFolderBtn', '#korFoldersBtn', '#vTon']) $(s).hidden = true;
+  for (const s of ['#addBtn', '#tabVer', '#selBtn', '#fsBtn', '#newListBtn', '#newFolderBtn', '#korFoldersBtn', '#vTon', '#vPiano', '#pianoBtn']) $(s).hidden = true;
   const back = document.createElement('button');
   back.className = 'btn'; back.id = 'backBtn'; back.textContent = '‹ Tillbaka'; back.title = 'Tillbaka till låtsidan';
   back.onclick = closeMember;
