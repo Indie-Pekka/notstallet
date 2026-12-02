@@ -368,7 +368,7 @@ import * as pdfjsLib from './pdf.min.mjs';
 
 // 'artifact' = versionen i Claude (molnlagring), 'pwa' = hemskärmsappen (allt sparas på iPaden). Sätts av byggskriptet.
 const APP_MODE = 'wix';
-const APP_VERSION = '2026.12.01a';
+const APP_VERSION = '2026.12.02a';
 const LOCAL = APP_MODE === 'pwa';
 // 'wix' = medlemsläget på popkörernas hemsida: noter, låtlistor och anteckningar kommer från hemsidan via
 // sidan som bäddar in appen (postMessage). Medlemmen läser och antecknar men laddar inte upp och tar inte bort något.
@@ -548,7 +548,7 @@ function cleanZoom(z){
 function cleanMapp(id, d){ return { id, namn: String(d.namn || 'Mapp').slice(0, 100), skapad: +d.skapad || 0, uppdaterad: +d.uppdaterad || 0 }; }
 function cleanList(id, d){
   return { id, namn: String(d.namn || 'Låtlista').slice(0, 200), datum: /^\d{4}-\d{2}-\d{2}$/.test(d.datum || '') ? d.datum : '', mapp: typeof d.mapp === 'string' ? d.mapp.slice(0, 64) : '',
-    verk: Array.isArray(d.verk) ? d.verk.filter(x => typeof x === 'string').slice(0, 300) : [], skapad: +d.skapad || 0, uppdaterad: +d.uppdaterad || 0 };
+    verk: Array.isArray(d.verk) ? d.verk.filter(x => typeof x === 'string').slice(0, 300) : [], sort: d.sort === 'abc' ? 'abc' : undefined, skapad: +d.skapad || 0, uppdaterad: +d.uppdaterad || 0 };
 }
 function cleanStops(arr){
   return Array.isArray(arr) ? [...new Set(arr.filter(n => typeof n === 'number' && n > 0 && n < 1e4).map(Math.round))].sort((a, b) => a - b).slice(0, 50) : [];
@@ -1395,7 +1395,8 @@ function renderListDetail(){
       <label class="field">Namn<input id="ldName" value="${esc(l.namn)}"></label>
       <label class="field">Datum<input id="ldDate" type="date" value="${esc(l.datum)}"></label>
     </div>
-    <div class="grid2" style="grid-template-columns:1fr 2fr"><label class="field">Mapp<select id="ldFolder">${folderOptions(folderOf(l))}</select></label><span></span></div>
+    <div class="grid2" style="grid-template-columns:1fr 1fr 1fr"><label class="field">Mapp<select id="ldFolder">${folderOptions(folderOf(l))}</select></label>
+      <label class="field">Ordning<select id="ldSort"><option value="">Egen ordning</option><option value="abc" ${l.sort === 'abc' ? 'selected' : ''}>Bokstavsordning A–Ö</option></select></label><span></span></div>
     <div class="list" id="ldItems"></div>
     <div class="tools" style="margin-top:12px">
       <button class="btn primary" id="ldAdd">＋ Lägg till noter</button>
@@ -1411,9 +1412,10 @@ function renderListDetail(){
   $('#ldName').onchange = e => { const m = S.listor[l.id]; if (!m) return; m.namn = e.target.value.trim() || 'Låtlista'; writeList(l.id); };
   $('#ldFolder').onchange = e => { const m = S.listor[l.id]; if (!m) return; m.mapp = e.target.value; writeList(l.id); toast2(m.mapp ? `Flyttad till ”${S.mappar[m.mapp].namn}”` : 'Ligger nu utanför mapparna'); };
   $('#ldDate').onchange = e => { const m = S.listor[l.id]; if (!m) return; m.datum = e.target.value; writeList(l.id); };
+  $('#ldSort').onchange = e => { const m = S.listor[l.id]; if (!m) return; if (e.target.value === 'abc') m.sort = 'abc'; else delete m.sort; writeList(l.id); renderListItems(); };
   $('#ldAdd').onclick = () => pickForList(l.id);
   $('#ldUpload').onclick = () => { S.uploadTarget = l.id; $('#fileIn').click(); };
-  $('#ldShare').onclick = () => { const L = S.listor[l.id]; if (!L) return; const ids = [...new Set(L.verk)].filter(id => S.noter[id]);
+  $('#ldShare').onclick = () => { const L = S.listor[l.id]; if (!L) return; const ids = [...new Set(listOrder(L).map(x => x.id))].filter(id => S.noter[id]);
     if (!ids.length) { toast2('Låtlistan har inga noter än'); return; } shareNotes(ids, { numbered: true, title: L.namn }); };
   $('#ldDelete').onclick = () => confirmBox('Ta bort låtlistan?', `”${esc(l.namn)}” tas bort. Noterna finns kvar i biblioteket. Det går inte att ångra.`, 'Ta bort', () => deleteList(l.id));
   renderListItems();
@@ -1424,9 +1426,11 @@ function renderListItems(){
   if ($('#ldSel')) $('#ldSel').textContent = ldSelOn() ? 'Klar' : 'Välj flera';
   if (!l.verk.length) { el.innerHTML = `<div class="empty">Listan är tom. Lägg till noter från biblioteket.</div>`; return; }
   if (ldSelOn()) { renderListSelect(l, el); return; }
-  el.innerHTML = l.verk.map((id, i) => {
+  const abc = l.sort === 'abc';
+  el.innerHTML = (abc ? `<p style="margin:0 0 6px;font-size:14px;color:var(--muted)">Visas och spelas i bokstavsordning. Din egen ordning finns kvar – välj <b>Egen ordning</b> för att se den och flytta låtar.</p>` : '') +
+    listOrder(l).map(({ id, i }, k) => {
     const n = S.noter[id];
-    return `<div class="row"><span class="handle" data-drag="${i}" title="Dra för att flytta">≡</span><span class="num">${i + 1}.</span><button class="main" data-i="${i}"><div class="t">${esc(n ? n.titel : 'Borttagen not')}</div><div class="s">${n ? notSub(n) : ''}</div></button>` +
+    return `<div class="row">${abc ? '' : `<span class="handle" data-drag="${i}" title="Dra för att flytta">≡</span>`}<span class="num">${k + 1}.</span><button class="main" data-i="${i}"><div class="t">${esc(n ? n.titel : 'Borttagen not')}</div><div class="s">${n ? notSub(n) : ''}</div></button>` +
       (n ? `<button class="iconbtn" data-rn="${esc(id)}" title="Ändra namn och körer">✎</button>` : '') +
       `<button class="iconbtn" data-rm="${i}" title="Ta bort ur listan">✕</button></div>`;
   }).join('');
@@ -1450,10 +1454,10 @@ function renderListSelect(l, el){
       <button class="btn small" data-a="avbryt">Avbryt</button>
       <button class="btn small primary" data-a="kor" ${sel.size ? '' : 'disabled'}>Sätt kör…</button>
     </div>` +
-    l.verk.map((id, i) => {
+    listOrder(l).map(({ id }, k) => {
       const n = S.noter[id]; if (!n) return '';
       const on = sel.has(id);
-      return `<div class="row${on ? ' sel' : ''}"><span class="check${on ? ' on' : ''}">${on ? '✓' : ''}</span><span class="num">${i + 1}.</span><button class="main" data-pk="${esc(id)}"><div class="t">${esc(n.titel)}</div><div class="s">${notSub(n)}</div></button></div>`;
+      return `<div class="row${on ? ' sel' : ''}"><span class="check${on ? ' on' : ''}">${on ? '✓' : ''}</span><span class="num">${k + 1}.</span><button class="main" data-pk="${esc(id)}"><div class="t">${esc(n.titel)}</div><div class="s">${notSub(n)}</div></button></div>`;
     }).join('');
   el.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const id = b.dataset.pk; sel.has(id) ? sel.delete(id) : sel.add(id); renderListItems(); });
   el.querySelector('[data-a="alla"]').onclick = () => { ids.forEach(id => sel.add(id)); renderListItems(); };
@@ -1547,11 +1551,21 @@ function startListDrag(e, handle, idx, listId){
   handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
 }
 
-function playList(listId, start = 0){
+// Låtlistans ordning som den visas och spelas: egen ordning (verk) eller A–Ö (sort = 'abc').
+// Den egna ordningen ändras aldrig av A–Ö, så man kan växla fram och tillbaka.
+// Svar: [{ id, i }] där i = platsen i den egna ordningen.
+function listOrder(l){
+  const out = l.verk.map((id, i) => ({ id, i }));
+  if (l.sort !== 'abc') return out;
+  const t = x => (S.noter[x.id] ? S.noter[x.id].titel : '\uffff');
+  return out.sort((a, b) => collator.compare(t(a), t(b)) || a.i - b.i);
+}
+// start = platsen i den egna ordningen (l.verk); utan start börjar listan från början som den visas
+function playList(listId, start = null){
   const l = S.listor[listId]; if (!l) return;
-  const q = l.verk.filter(id => S.noter[id]);
+  const q = listOrder(l).map(x => x.id).filter(id => S.noter[id]);
   if (!q.length) { infoBox('Listan är tom', 'Lägg till noter i låtlistan först.'); return; }
-  const startId = l.verk[start];
+  const startId = start == null ? q[0] : l.verk[start];
   openViewer(q, Math.max(0, q.indexOf(startId)), 1, listId);
 }
 
@@ -2817,7 +2831,7 @@ function renderVList(){
 function refreshViewerQueue(){
   if (!V.open || !V.listId || !S.listor[V.listId]) return;
   const cur = V.queue[V.qi];
-  const q = S.listor[V.listId].verk.filter(id => S.noter[id]);
+  const q = listOrder(S.listor[V.listId]).map(x => x.id).filter(id => S.noter[id]);
   if (!q.length) return;
   let qi = q[V.qi] === cur ? V.qi : q.indexOf(cur);
   if (qi < 0) qi = Math.min(V.qi, q.length - 1);
