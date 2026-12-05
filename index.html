@@ -376,7 +376,7 @@ import * as pdfjsLib from './pdf.min.mjs';
 
 // 'artifact' = versionen i Claude (molnlagring), 'pwa' = hemskärmsappen (allt sparas på iPaden). Sätts av byggskriptet.
 const APP_MODE = 'pwa';
-const APP_VERSION = '2026.12.04a';
+const APP_VERSION = '2026.12.05a';
 const LOCAL = APP_MODE === 'pwa';
 // 'wix' = medlemsläget på popkörernas hemsida: noter, låtlistor och anteckningar kommer från hemsidan via
 // sidan som bäddar in appen (postMessage). Medlemmen läser och antecknar men laddar inte upp och tar inte bort något.
@@ -2081,6 +2081,44 @@ async function renderPageCanvas(doc, id, pageNo){
   return p;
 }
 
+// Var på sidan finns det något? Sidan förminskas till 300 px bredd och läses rad för rad.
+// Svar i bråkdel av sidans höjd: { top, bot }. En liten rad längst ner (sidnummer, copyright) med luft ovanför räknas inte.
+// Används så att bläddringen inte stannar för vitt längst ner (eller överst) på sidan. Sparas på renderingen.
+function pageInk(r){
+  if (r.ink) return r.ink;
+  let ink = { top: 0, bot: 1 };
+  try {
+    const sw = 300, sh = Math.max(1, Math.round(sw * r.cv.height / r.cv.width));
+    const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, sw, sh); x.drawImage(r.cv, 0, 0, sw, sh);
+    const d = x.getImageData(0, 0, sw, sh).data, rows = [];
+    for (let y = 0; y < sh; y++) {
+      let n = 0;
+      for (let i = y * sw * 4, e = i + sw * 4; i < e; i += 4) if (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 225 && ++n >= 2) break;
+      if (n >= 2) rows.push(y);
+    }
+    if (rows.length) {
+      // band = rader med innehåll utan större luckor emellan
+      const bands = []; let s = rows[0], prev = rows[0];
+      for (const y of rows.slice(1)) { if (y - prev > sh * 0.015) { bands.push([s, prev]); s = y; } prev = y; }
+      bands.push([s, prev]);
+      let last = bands.length - 1;
+      if (last > 0) { const [b0, b1] = bands[last]; if (b1 - b0 < sh * 0.03 && b0 - bands[last - 1][1] > sh * 0.04 && b0 > sh * 0.85) last--; }
+      ink = { top: Math.max(0, bands[0][0] / sh - 0.01), bot: Math.min(1, (bands[last][1] + 1) / sh + 0.012) };
+    }
+  } catch {}
+  return (r.ink = ink);
+}
+// Innehållets över- och underkant i px på den visade sidan (noten + egna anteckningar)
+function contentEdges(){
+  const ink = V.ink || { top: 0, bot: 1 };
+  let top = ink.top, bot = ink.bot;
+  const e = pageEntry(false);
+  if (e && e.streck) for (const s of e.streck) for (let i = 1; i < s.p.length; i += 2) { const y = s.p[i] / 1e4; if (y > bot) bot = Math.min(1, y + 0.01); if (y < top) top = Math.max(0, y - 0.01); }
+  return { top: Math.round(top * V.pageH), bot: Math.round(bot * V.pageH) };
+}
+
 function showMsg(text){ wrap.hidden = true; const m = $('#vmsg'); m.hidden = false; m.textContent = text; }
 
 async function showPage(opts = {}){
@@ -2109,7 +2147,7 @@ async function showPage(opts = {}){
   if (token !== V.token) return;
   $('#vmsg').hidden = true; wrap.hidden = false;
   slot.replaceChildren(r.cv);
-  V.pageW = r.w; V.pageH = r.h;
+  V.pageW = r.w; V.pageH = r.h; V.ink = pageInk(r);
   wrap.style.width = r.w + 'px'; wrap.style.height = r.h + 'px';
   V.inkDpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(6e6 / (r.w * r.h)));
   for (const c of [inkcv, livecv]) { c.width = Math.round(r.w * V.inkDpr); c.height = Math.round(r.h * V.inkDpr); c.style.width = r.w + 'px'; c.style.height = r.h + 'px'; }
@@ -2123,7 +2161,7 @@ async function showPage(opts = {}){
   V.offX = V.applyFrac ? (V.wide ? Math.round(V.minX * V.offXFrac) : V.minX) : clampX(V.offX);
   V.applyFrac = false;
   const endStops = V.startAt === 'end' ? pageStops() : [];
-  V.offY = !V.tall ? V.minY : V.startAt === 'end' ? (endStops.length ? (V.lowY = Math.min(V.minY, -endStops[endStops.length - 1]), clampY(-endStops[endStops.length - 1])) : V.minY) : opts.keepSeg ? Math.round(V.minY * Math.min(1, Math.max(0, frac || 0))) : 0;
+  V.offY = !V.tall ? V.minY : V.startAt === 'end' ? (endStops.length ? (V.lowY = Math.min(V.minY, -endStops[endStops.length - 1]), clampY(-endStops[endStops.length - 1])) : clampY(Math.min(0, stageSize().H - contentEdges().bot))) : opts.keepSeg ? Math.round(V.minY * Math.min(1, Math.max(0, frac || 0))) : 0;
   }
   V.startAt = 0;
   placeWrap(false);
@@ -2765,9 +2803,11 @@ function go(delta, fromPan){
       if (delta > 0) { const t = stops.find(y => y > cur + 2); if (t != null) { goToStop(t, fxAnim()); return; } }
       else { const above = [0, ...stops].filter(y => y < cur - 2); if (above.length) { goToStop(above[above.length - 1], fxAnim()); return; } }
     } else {
-      const { H } = stageSize(), stepY = Math.round(H * 0.9);
-      if (delta > 0 && V.offY > V.minY + 2) { V.offY = clampY(V.offY - stepY); placeWrap(fxAnim()); return; }
-      if (delta < 0 && V.offY < -2) { V.offY = clampY(V.offY + stepY); placeWrap(fxAnim()); return; }
+      // Rulla bara så länge det finns noter (eller egna anteckningar) utanför skärmen – vitt räknas inte.
+      // Sista steget stannar när noternas nederkant syns, så nästa tryck går till nästa sida.
+      const { H } = stageSize(), stepY = Math.round(H * 0.9), ce = contentEdges();
+      if (delta > 0 && V.offY > V.minY + 2 && ce.bot > -V.offY + H + 4) { V.offY = clampY(Math.max(V.offY - stepY, Math.min(0, H - ce.bot))); placeWrap(fxAnim()); return; }
+      if (delta < 0 && V.offY < -2 && ce.top < -V.offY - 4) { V.offY = clampY(Math.min(V.offY + stepY, -ce.top)); placeWrap(fxAnim()); return; }
     }
   }
   const before = [V.qi, V.page];
