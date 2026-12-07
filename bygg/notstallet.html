@@ -2007,7 +2007,15 @@ function setTab(t){
 $('#tabVer').onclick = () => setTab('ver');
 $('#verSearch').oninput = () => renderVer();
 $('#tabNoter').onclick = () => setTab('noter');
-$('#tabListor').onclick = () => setTab('listor');
+// Tryck på Låtlistor när man redan är där (inne i en mapp eller en låtlista) = tillbaka till förstasidan med alla låtlistor
+$('#tabListor').onclick = () => {
+  if (S.tab === 'listor' && (S.openList || S.openFolder)) {
+    S.openList = null; S.openFolder = null; S.ldSel = null; renderListor();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  setTab('listor');
+};
 $('#search').oninput = e => { S.search = e.target.value; renderNoter(); };
 $('#fsBtn').onclick = () => {
   const d = document.documentElement;
