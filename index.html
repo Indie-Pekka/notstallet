@@ -378,7 +378,7 @@ import * as pdfjsLib from './pdf.min.mjs';
 
 // 'artifact' = versionen i Claude (molnlagring), 'pwa' = hemskärmsappen (allt sparas på iPaden). Sätts av byggskriptet.
 const APP_MODE = 'pwa';
-const APP_VERSION = '2026.12.07b';
+const APP_VERSION = '2026.12.14a';
 const LOCAL = APP_MODE === 'pwa';
 // 'wix' = medlemsläget på popkörernas hemsida: noter, låtlistor och anteckningar kommer från hemsidan via
 // sidan som bäddar in appen (postMessage). Medlemmen läser och antecknar men laddar inte upp och tar inte bort något.
@@ -2229,7 +2229,7 @@ function glide(v){ // v = px per ms
 // "avbryta" ljudet (låsskärm, annan app, Bluetooth, eller utan synlig orsak) och då står ljudklockan still –
 // förut slutade både klick och blink då. Nu blinkar punkten alltid, och klicken läggs ut på ljudklockan bara när
 // den går (M.off = ljudklocka − egen klocka). Står ljudet still görs det om vid nästa tryck på skärmen.
-const M = { on: false, bpm: 100, beats: 4, sound: true, blink: true, ctx: null, next: 0, beat: 0, timer: null, queue: [], raf: 0, taps: [], fadeT: null,
+const M = { sess: {}, on: false, bpm: 100, beats: 4, sound: true, blink: true, ctx: null, next: 0, beat: 0, timer: null, queue: [], raf: 0, taps: [], fadeT: null,
   off: null, lastCt: -1, lastP: 0, stuck: false, audioOk: true, resumeAt: 0 };
 Object.assign(M, (S.settings && S.settings.metro) || {});
 const mNow = () => performance.now() / 1000;
@@ -2316,6 +2316,7 @@ function mStop(){
 }
 function setBpm(v, save = true){
   M.bpm = Math.max(20, Math.min(300, Math.round(+v || M.bpm)));
+  if (V.open && V.queue[V.qi]) M.sess[V.queue[V.qi]] = M.bpm; // ändrat för just den här låten (gäller tills appen stängs)
   renderMetro(); if (save) mSaveSettings();
 }
 function renderMetro(){
@@ -2381,6 +2382,7 @@ $('#mTap').onclick = () => {
 $('#mSaveTempo').onclick = () => {
   const id = V.queue[V.qi], n = S.noter[id]; if (!n) return;
   n.tempoKoll = TEMPO_V; // läs aldrig av noten igen när Hugo själv har bestämt
+  delete M.sess[id];
   if (n.tempo === M.bpm) { delete n.tempo; delete n.tempoSrc; toast('Sparat tempo borttaget för noten'); }
   else { n.tempo = M.bpm; delete n.tempoSrc; toast(`Tempo ${M.bpm} sparat för ”${n.titel}”`); }
   writeNot(id); renderMetro();
@@ -2711,7 +2713,7 @@ async function rereadTempo(){
   let text = '', v = null;
   try { const doc = await getDoc(id); text = await topText(doc); v = findTempo(text); } catch {}
   n.tempoKoll = TEMPO_V;
-  if (v) { n.tempo = v; n.tempoSrc = 'not'; writeNot(id); applyNoteTempo(n); toast(`♩ = ${v} lästes från noten`); return; }
+  if (v) { n.tempo = v; n.tempoSrc = 'not'; delete M.sess[id]; writeNot(id); applyNoteTempo(n); toast(`♩ = ${v} lästes från noten`); return; }
   writeNot(id);
   const snippet = text.trim() ? text.trim().slice(0, 400) : '';
   openModal(`<h2>Ingen tempoangivelse hittades</h2>
@@ -2722,7 +2724,12 @@ async function rereadTempo(){
 }
 
 // Byt till notens sparade tempo när en ny not visas (även mitt i en låtlista)
-function applyNoteTempo(n){ if (n && n.tempo && n.tempo !== M.bpm) { M.bpm = n.tempo; renderMetro(); if (M.on) toast(`Tempo ${M.bpm}`); } else renderMetro(); }
+// Ordning: tempo du ställt på låten under kvällen → sparat/avläst tempo → standardtempot. Följer aldrig med från förra låten.
+const M_STD = 100;
+function applyNoteTempo(n){
+  const id = V.queue[V.qi], t = M.sess[id] || (n && n.tempo) || M_STD;
+  if (t !== M.bpm) { M.bpm = t; renderMetro(); if (M.on) toast(`Tempo ${M.bpm}`); } else renderMetro();
+}
 
 /* ---------- Zoom: nyp med två fingrar, spara per not ---------- */
 function curOrient(){ const { W, H } = stageSize(); return W > H ? 'ligg' : 'sta'; }
