@@ -238,6 +238,30 @@ body.alpha-pad .app{padding-right:44px}
 #ovRateTxt{min-width:48px;font-variant-numeric:tabular-nums}
 #ovToast{position:absolute;left:50%;bottom:190px;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;border-radius:999px;padding:9px 18px;font-size:16px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap;z-index:3}
 #ovToast.show{opacity:1}
+/* Spela i pdf:en */
+#hlLayer{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply}
+#hlLayer i,#hlLayer b{position:absolute;display:block}
+#hlLayer b{background:#ff9a4d;border-radius:50%}
+#hlLayer b.dim{background:#ecd9c9}
+#hlLayer i.cur{width:3px;margin-left:-3px;border-radius:2px;background:#f3a06a}
+#hlLayer i.bar{background:#fde3d0;border-radius:4px}
+#hlLayer i.lp{background:#fdf0c4}
+#viewer{--pvh:0px}
+#viewer #stage{bottom:var(--pvh)}
+#viewer #qSwap{bottom:calc(var(--pvh) + env(safe-area-inset-bottom) + 14px)}
+#viewer #vtoast{bottom:calc(var(--pvh) + 22px);max-width:92vw}
+#viewer #metro,#viewer #ton{bottom:calc(var(--pvh) + 12px)}
+#pv{position:absolute;left:0;right:0;bottom:0;z-index:6;background:rgba(250,248,244,.99);border-top:1px solid var(--line);padding:8px 10px max(8px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+#pv .prow{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+#pv .prow[hidden]{display:none}
+#pv select{font-size:16px;height:44px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 6px;max-width:170px}
+#pv.wait .prow>:not(#pvClose):not(#pvNowBox){opacity:.35;pointer-events:none}
+#pvPlay{min-width:64px;font-size:18px;background:var(--acc);border-color:var(--acc);color:#fff}
+#pvNowBox{min-width:104px;text-align:center;line-height:1.15}
+#pvNow{display:block;font-weight:700;font-size:17px;color:var(--acc);font-variant-numeric:tabular-nums}
+@media (max-width:640px){#pvNowBox{flex-basis:100%;order:-1} #pv{gap:6px;padding:6px 6px max(6px,env(safe-area-inset-bottom))} #pv select{max-width:128px} #pvStart{display:none}}
+#pvBar{font-size:12px;color:var(--muted)}
+#pvRate{width:130px;accent-color:var(--acc)}
 #vOva{border-color:var(--acc);color:var(--acc);font-weight:600}
 @media (max-width:640px){
   #ovTop{padding:6px 8px;gap:6px} #ovTop select{max-width:150px} #ovMine{display:contents} #ovMine[hidden]{display:none!important} #ovMix{flex-basis:100%} #ovMix button{padding:0 4px;font-size:14px}
@@ -296,6 +320,7 @@ body.alpha-pad .app{padding-right:44px}
   <div id="stage">
     <div id="pagewrap" hidden>
       <div id="pageslot"></div>
+      <div id="hlLayer"></div>
       <canvas id="inkcv"></canvas>
       <canvas id="livecv"></canvas>
     </div>
@@ -320,7 +345,7 @@ body.alpha-pad .app{padding-right:44px}
       <button class="tb" id="vRedo" title="Gör om">↷</button>
     </div>
     <div class="grp">
-      <button class="tb" id="vOva" title="Spela upp noterna, välj stämma och stega ton för ton" hidden>▶ Öva</button>
+      <button class="tb" id="vOva" title="Spela upp noterna, välj stämma och stega ton för ton" hidden>▶ Spela</button>
       <button class="tb" id="vTon" title="Toner att ge kören">♪ Toner</button>
       <button class="tb" id="vTonPlay" title="Spela tonerna" aria-label="Spela tonerna" hidden>▶</button>
       <button class="tb" id="vPiano" title="Fritt piano – spela toner utan att spara dem">🎹</button>
@@ -386,6 +411,28 @@ body.alpha-pad .app{padding-right:44px}
     <p class="thint">Tryck på tangenterna för att lägga till toner, högst 8. Tryck på en ton för att höra den, ✕ tar bort den. Tonerna sparas för noten. I metronomens tempo kommer en ton per slag och ackordet ligger en takt.<span id="tCredit"> Pianoljud: Salamander Grand Piano av Alexander Holm (CC BY 3.0).</span></p>
   </div>
   <div id="zoomPill" hidden><span id="zoomTxt"></span><button class="btn primary" id="zoomSave">Spara för den här noten</button><button class="btn" id="zoomReset">Återställ</button></div>
+  <div id="pv" hidden>
+    <div class="prow">
+      <button class="tb" id="pvStart" title="Till början" aria-label="Till början">⏮︎</button>
+      <button class="tb" id="pvPrev" title="Föregående ton">‹ Ton</button>
+      <button class="tb" id="pvPlay" aria-label="Spela">▶</button>
+      <button class="tb" id="pvNext" title="Nästa ton">Ton ›</button>
+      <div id="pvNowBox"><span id="pvNow">–</span><span id="pvBar"></span></div>
+      <select id="pvVoice" aria-label="Stämma"></select>
+      <select id="pvMix" aria-label="Vad som hörs" hidden><option value="alla">Alla lika</option><option value="stark">Min starkast</option><option value="bara">Bara min</option><option value="utan">Alla utom min</option></select>
+      <button class="tb" id="pvGear" title="Tempo, repetera, klick och ljud">Mer</button>
+      <button class="tb" id="pvClose" title="Stäng spelraden" aria-label="Stäng spelraden">✕</button>
+    </div>
+    <div class="prow" id="pvMoreRow" hidden>
+      <label class="mlab" style="display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)">Tempo <input type="range" id="pvRate" min="30" max="130" step="5"> <span id="pvRateTxt" style="min-width:48px"></span></label>
+      <button class="tb" id="pvLoop" title="Repetera ett antal takter">⟲ Repetera</button>
+      <button class="tb" id="pvInr">Räkna in</button>
+      <button class="tb" id="pvKlick">Klick</button>
+      <button class="tb" id="pvBand" title="Bandnoterna som inte syns i körnoten" hidden>Band</button>
+      <select id="pvLjud" aria-label="Ljud"><option value="piano">Piano</option><option value="pipa">Stämpipa</option></select>
+      <button class="tb" id="pvOnly" title="Visa noterna från MusicXML, med möjlighet att bara visa din notrad">Annan vy</button>
+    </div>
+  </div>
   <div id="vtoast"></div>
   <div id="vlist" hidden></div>
 </div>
@@ -428,6 +475,7 @@ body.alpha-pad .app{padding-right:44px}
       <label class="mlab" style="display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)">Tempo <input type="range" id="ovRate" min="30" max="130" step="5"> <span id="ovRateTxt"></span></label>
       <button class="tb" id="ovLoop" title="Repetera ett antal takter">⟲ Repetera</button>
       <button class="tb" id="ovInr" title="En takt klick innan det börjar">Räkna in</button>
+      <button class="tb" id="ovBand" title="Band och piano" hidden>Band</button>
       <button class="tb" id="ovKlick" title="Metronomklick">Klick</button>
       <label id="ovLjudLab"><select id="ovLjud" aria-label="Ljud" style="min-height:42px;font-size:14px"><option value="piano">Piano</option><option value="pipa">Stämpipa</option></select></label>
     </div>
@@ -454,7 +502,7 @@ import * as pdfjsLib from './pdf.min.mjs';
 
 // 'artifact' = versionen i Claude (molnlagring), 'pwa' = hemskärmsappen (allt sparas på iPaden). Sätts av byggskriptet.
 const APP_MODE = 'pwa';
-const APP_VERSION = '2026.12.26a';
+const APP_VERSION = '2026.12.26b';
 const LOCAL = APP_MODE === 'pwa';
 // 'wix' = medlemsläget på popkörernas hemsida: noter, låtlistor och anteckningar kommer från hemsidan via
 // sidan som bäddar in appen (postMessage). Medlemmen läser och antecknar men laddar inte upp och tar inte bort något.
@@ -988,7 +1036,7 @@ function sortedNoter(filter = S.search, kor = S.korFilter, onlyFree = false){
 }
 function notSub(n){
   const parts = [korerOf(n).join(', ') || 'Ingen kör', n.sidor ? n.sidor + ' s.' : '', n.medNot ? 'med noteringar' : ''].filter(Boolean).join(' · ');
-  if (LOCAL) return esc(parts) + (hasMx(n) ? '<span class="badge">▶ Öva</span>' : '');
+  if (LOCAL) return esc(parts) + (hasMx(n) ? '<span class="badge">▶ spelbar</span>' : '');
   if (MEMBER) return esc(parts) + (hasAnn(n.id) ? '<span class="badge ann">dina anteckningar</span>' : '') + (S.cached.has(n.id) ? '<span class="badge ok">på enheten</span>' : '');
   let badge = '';
   if (!S.cached.has(n.id)) badge = n.asset ? '<span class="badge">i molnet</span>' : '<span class="badge warn">på annan enhet</span>';
@@ -1012,9 +1060,9 @@ function renderNoterInner(){
     return;
   }
   el.innerHTML = items.map(n => `<div class="row" data-l="${firstLetter(n.titel)}"><button class="main" data-open="${esc(n.id)}"><div class="t">${esc(n.titel)}</div><div class="s">${notSub(n)}</div></button>` +
-    (hasMx(n) && MEMBER ? `<button class="btn small" data-ova="${esc(n.id)}">▶ Öva</button>` : '') + (MEMBER ? '' : `<button class="btn small" data-tolist="${esc(n.id)}">＋ Låtlista</button><button class="btn small" data-edit="${esc(n.id)}">Ändra</button>`) + `</div>`).join('');
+    (hasMx(n) && MEMBER ? `<button class="btn small" data-ova="${esc(n.id)}">▶ Spela</button>` : '') + (MEMBER ? '' : `<button class="btn small" data-tolist="${esc(n.id)}">＋ Låtlista</button><button class="btn small" data-edit="${esc(n.id)}">Ändra</button>`) + `</div>`).join('');
   el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openViewer([b.dataset.open], 0, 1, null));
-  el.querySelectorAll('[data-ova]').forEach(b => b.onclick = () => openOva(b.dataset.ova));
+  el.querySelectorAll('[data-ova]').forEach(b => b.onclick = () => { openViewer([b.dataset.ova], 0, 1, null); pvOpen(b.dataset.ova); });
   el.querySelectorAll('[data-tolist]').forEach(b => b.onclick = () => addToListDialog(b.dataset.tolist));
   el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editNot(b.dataset.edit));
 }
@@ -2146,7 +2194,7 @@ function openViewer(queue, qi, page, listId){
   showPage();
 }
 function closeViewer(){
-  V.open = false; V.token++; hideUndo(); hideSwap(); toolPop(false); $('#zoomPill').hidden = true; mStop(); $('#metro').hidden = true; $('#metroDot').hidden = true; tonStop(); $('#ton').hidden = true; V.zoomFor = null; V.pinch = null; V.touches.clear();
+  V.open = false; pvClose(); V.token++; hideUndo(); hideSwap(); toolPop(false); $('#zoomPill').hidden = true; mStop(); $('#metro').hidden = true; $('#metroDot').hidden = true; tonStop(); $('#ton').hidden = true; V.zoomFor = null; V.pinch = null; V.touches.clear();
   $('#viewer').hidden = true;
   for (const p of pageCache.values()) p.then(r => { r.cv.width = 0; r.cv.height = 0; }).catch(() => {});
   pageCache.clear(); slot.replaceChildren();
@@ -2226,6 +2274,7 @@ async function showPage(opts = {}){
   const token = ++V.token;
   const id = V.queue[V.qi];
   const n = S.noter[id];
+  if (O.pv && O.id !== id) { if (hasMx(n)) setTimeout(() => { if (V.open && O.pv && V.queue[V.qi] === id && O.id !== id) pvOpen(id); }, 0); else pvClose(); }
   updateBar();
   let doc;
   try { doc = await getDoc(id); }
@@ -2252,7 +2301,7 @@ async function showPage(opts = {}){
   wrap.style.width = r.w + 'px'; wrap.style.height = r.h + 'px';
   V.inkDpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(6e6 / (r.w * r.h)));
   for (const c of [inkcv, livecv]) { c.width = Math.round(r.w * V.inkDpr); c.height = Math.round(r.h * V.inkDpr); c.style.width = r.w + 'px'; c.style.height = r.h + 'px'; }
-  drawInk(); clearLive();
+  drawInk(); clearLive(); pvDraw();
   const frac = V.minY < 0 ? V.offY / V.minY : 0;
   computeBounds();
   stopInertia();
@@ -2924,6 +2973,7 @@ function slideIn(dir){
 }
 
 function go(delta, fromPan){
+  O.follow = false; // egen bläddring: uppspelningen byter inte sida igen förrän den är på sidan man tittar på
   if (V.stroke) return;
   if (!wrap.hidden && V.tall && !fromPan) {
     stopInertia();
@@ -3107,6 +3157,7 @@ document.addEventListener('keydown', e => {
   if (!V.open || O.open || !$('#modal').hidden) return;
   if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
   const k = e.key;
+  if (k === ' ' && O.pv) { e.preventDefault(); $('#pvPlay').onclick(); return; }
   if (['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(k)) { e.preventDefault(); go(1); }
   else if (['ArrowLeft','ArrowUp','PageUp'].includes(k)) { e.preventDefault(); go(-1); }
   else if (k === 'Escape') { if (!$('#vlist').hidden) $('#vlist').hidden = true; else closeViewer(); }
@@ -3478,6 +3529,7 @@ stage.addEventListener('pointerup', e => {
   if (!V.tall && Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) * 1.3 && dt < 800) { go(dy < 0 ? 1 : -1); return; }
   if (g.stopTap && Math.abs(dx) < 14 && Math.abs(dy) < 14 && dt < 600) { stopEnd(e, { mode: 'add', k: annKey() }); return; }
   if (Math.abs(dx) < 14 && Math.abs(dy) < 14 && dt < 600) {
+    if (pvTap(e)) return;
     const { W } = stageSize();
     if (e.clientX < W / 3) go(-1);
     else if (e.clientX > W * 2 / 3) go(1);
@@ -3624,7 +3676,7 @@ function buildScore(tk, xml){
           const a = x.getAttribute('accid.ges') || (ac && (ac.getAttribute('accid.ges') || ac.getAttribute('accid'))) || x.getAttribute('accid') || '';
           if (!s.lyrics && (x.querySelector('syl') || (ch && ch.querySelector('syl')))) s.lyrics = true;
           info.set(xid(x), { s, li, layers: used.length, chord: ch ? xid(ch) : null, mid: xid(el), grace: !!(x.getAttribute('grace') || (ch && ch.getAttribute('grace'))),
-            letter: x.getAttribute('pname').toUpperCase(), acc: ({ s: '#', ss: '##', x: '##', f: 'b', ff: 'bb' })[a] || '' });
+            dia: (+x.getAttribute('oct') || 0) * 7 + 'cdefgab'.indexOf(x.getAttribute('pname')), letter: x.getAttribute('pname').toUpperCase(), acc: ({ s: '#', ss: '##', x: '##', f: 'b', ff: 'bb' })[a] || '' });
         }));
       }
     }
@@ -3691,14 +3743,20 @@ function buildScore(tk, xml){
     const start = i === 0 && len < full - 0.01 ? b.qEnd - full : b.q;
     for (let q = start, k = 0; q < b.qEnd - 0.01; q += step, k++) if (q >= b.q - 0.01) beats.push({ t: toT(q), hard: k === 0 });
   }
-  return { mei: doc, meiTxt, info, evs, bars, beats, voices, end, base };
+  // Notrader som var gömda i notprogrammet när filen gjordes
+  const hidden = new Set(); let sn = 0;
+  for (const p of xml.split(/<part id=/).slice(1)) { const k = Math.max(1, ...[...p.matchAll(/<staves>(\d+)/g)].map(z => +z[1])), first = p.slice(0, p.indexOf('</measure>')); for (let i = 1; i <= k; i++) { sn++; const d = [...first.matchAll(/<staff-details([^>]*)>/g)].find(z => k === 1 || new RegExp(`number="${i}"`).test(z[1])); if (d && /print-object="no"/.test(d[1])) hidden.add(String(sn)); } }
+  return { mei: doc, meiTxt, info, measures, hidden, evs, bars, beats, voices, end, base };
 }
 
 /* -- Visning och uppspelning -- */
-const O = { open: false, id: null, tok: 0, sc: null, voice: null, pos: 0, playing: false, boxes: [], lit: new Set(), loop: null, pick: null, q: [] };
+const O = { mode: 'ova', pv: false, map: null, cur: null, open: false, id: null, tok: 0, sc: null, voice: null, pos: 0, playing: false, boxes: [], lit: new Set(), loop: null, pick: null, q: [] };
 function ovSet(){ return Object.assign({ voice: '', mix: 'stark', only: false, rate: 100, klick: false, inr: false, size: window.innerWidth < 640 ? 0.85 : 1 }, S.settings.ova || {}); }
 function ovSave(p){ S.settings.ova = { ...(S.settings.ova || {}), ...p }; IDB.put('kv', 'settings', S.settings); }
-const ovEvs = () => O.voice ? O.sc.evs.filter(e => e.v.includes(O.voice)) : O.sc.evs;
+// Bandet/pianot hörs bara när man har slagit på det (eller valt det som stämma, eller när filen inte har något annat)
+const ovHear = e => ovSet().band || !e.v.length || !e.v.every(v => v.komp) || (O.voice && e.v.includes(O.voice)) || O.sc.voices.every(v => v.komp);
+const ovEvs = () => O.voice ? O.sc.evs.filter(e => e.v.includes(O.voice)) : O.sc.evs.filter(ovHear);
+const ovNow = t => { $('#ovNow').textContent = t; $('#pvNow').textContent = t; };
 const ovName = e => { const nf = e.nf, sp = nf.letter + nf.acc, w = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[nf.letter] + ({ '#': 1, '##': 2, b: -1, bb: -2 }[nf.acc] || 0); return (((w % 12) + 12) % 12) === e.midi % 12 ? sp + Math.floor((e.midi - w) / 12 - 1) : tonName(e.midi); };
 
 function ovMsg(t){ const m = $('#ovMsg'); m.textContent = t || ''; m.hidden = !t; }
@@ -3706,9 +3764,9 @@ async function openOva(id){
   const n = S.noter[id]; if (!hasMx(n)) return;
   const tok = ++O.tok;
   mStop(); tonStop(); $('#ton').hidden = true; $('#metro').hidden = true; if (!$('#piano').hidden) openPiano(false);
-  Object.assign(O, { open: true, id, sc: null, voice: null, pos: 0, loop: null, pick: null });
+  pvClose(); Object.assign(O, { mode: 'ova', open: true, id, sc: null, voice: null, pos: 0, loop: null, pick: null });
   $('#ova').hidden = false; $('#ovTitle').textContent = n.titel; $('#ovSvg').replaceChildren(); $('#ovMarks').replaceChildren(); $('#ovCur').hidden = true;
-  $('#ovNow').textContent = '–'; $('#ova').classList.add('wait'); ovMsg('Förbereder noterna…');
+  ovNow('–'); $('#ova').classList.add('wait'); ovMsg('Förbereder noterna…');
   audioCtx(); // trycket som öppnar får starta ljudet på iPad
   try {
     const [xml, tk] = await Promise.all([getMx(id), loadVerovio()]);
@@ -3773,6 +3831,7 @@ function ovDraw(reload){
   ovMarks(); ovPlace(O.pos, false);
 }
 function ovMarks(){
+  if (O.mode === 'pdf') { pvDraw(); return; }
   const L = O.loop, p = O.pick && O.pick.a != null ? { a: O.pick.a, b: O.pick.a } : null, r = L || p, el = $('#ovMarks');
   if (!r || !O.sc) { el.replaceChildren(); return; }
   const ids = new Set(O.sc.bars.slice(r.a, r.b + 1).map(b => b.m.id));
@@ -3781,12 +3840,14 @@ function ovMarks(){
 const ovBarAt = t => { const b = O.sc.bars; let lo = 0, hi = b.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (b[m].t <= t + 1) lo = m; else hi = m - 1; } return lo; };
 // Tänd tonerna som ljuder vid tiden t
 function ovLight(ids){
+  if (O.mode === 'pdf') { O.lit = ids; pvDraw(); return; }
   for (const id of O.lit) if (!ids.has(id)) { const el = document.getElementById(id); if (el) el.classList.remove('on'); }
   for (const id of ids) if (!O.lit.has(id)) { const el = document.getElementById(id); if (el) el.classList.add('on'); }
   O.lit = ids;
 }
 // Flytta markören till tiden t och rulla så att raden syns
 function ovPlace(t, smooth = true){
+  if (O.mode === 'pdf') { pvPlace(t); return; }
   O.pos = t; if (!O.sc) return;
   const bar = O.sc.bars[ovBarAt(t)], bb = bar && O.barBox.get(bar.m.id), cur = $('#ovCur');
   if (!bb) { cur.hidden = true; return; }
@@ -3815,7 +3876,7 @@ async function ovSound(list){
 }
 function ovShow(t, list){ // stå still på en ton: markera, visa namnet
   ovPlace(t); ovLight(new Set(list.map(e => (e.segs.find(s => Math.abs(s.t - t) < 2) || e.segs[0]).id)));
-  $('#ovNow').textContent = ovNowTxt(list);
+  ovNow(ovNowTxt(list));
 }
 function ovMove(d){
   if (!O.sc) return;
@@ -3870,7 +3931,8 @@ function ovSched(){
   for (let guard = 0; guard < 50; guard++) {
     const evs = O.sc.evs, bts = O.sc.beats;
     while (p.ei < evs.length && evs[p.ei].t < p.to - 1 && at(evs[p.ei].t) < lim) {
-      const e = evs[p.ei++], t = at(e.t), dur = Math.max(0.08, (Math.min(e.off, p.to) - e.t) / 1000 / p.rate * 0.97), mine = O.voice && e.v.includes(O.voice);
+      const e = evs[p.ei++]; if (!ovHear(e)) continue;
+      const t = at(e.t), dur = Math.max(0.08, (Math.min(e.off, p.to) - e.t) / 1000 / p.rate * 0.97), mine = O.voice && e.v.includes(O.voice);
       if (t > now - 0.05) (p.piano ? pianoVoice : tonVoice)(p.ctx, mine ? O.me : O.rest, e.midi, Math.max(t, now), dur, p.piano ? 0.6 : 0.2);
       for (const s of e.segs) if (s.t < p.to - 1) O.q.push({ at: at(s.t), end: at(Math.min(s.off, p.to)), t: s.t, id: s.id, e });
     }
@@ -3891,7 +3953,7 @@ function ovFrame(){
   const key = act.map(x => x.id).join();
   if (key !== O.key) {
     O.key = key; ovLight(new Set(act.map(x => x.id)));
-    if (act.length) { const t = act.reduce((a, x) => x.at > a.at ? x : a).t; ovPlace(t); $('#ovNow').textContent = ovNowTxt(vis.map(x => x.e)); }
+    if (act.length) { const t = act.reduce((a, x) => x.at > a.at ? x : a).t; ovPlace(t); ovNow(ovNowTxt(vis.map(x => x.e))); }
   }
   if (p.done && now >= p.done) { ovStop(); ovPlace(0); return; }
   O.raf = requestAnimationFrame(ovFrame);
@@ -3909,8 +3971,9 @@ function ovMix(){
   set(O.me, m === 'utan' ? 0 : m === 'stark' ? 1.25 : 1); set(O.rest, m === 'bara' ? 0 : m === 'stark' ? 0.28 : 1);
 }
 let ovToastT = null;
-function toastLibOv(t){ const el = $('#ovToast'); el.textContent = t; el.classList.add('show'); clearTimeout(ovToastT); ovToastT = setTimeout(() => el.classList.remove('show'), 2600); }
+function toastLibOv(t){ if (O.mode === 'pdf') { toast(t); return; } const el = $('#ovToast'); el.textContent = t; el.classList.add('show'); clearTimeout(ovToastT); ovToastT = setTimeout(() => el.classList.remove('show'), 2600); }
 function ovUi(){
+  if (O.mode === 'pdf') { pvUi(); return; }
   const set = ovSet(), sc = O.sc;
   const pl = $('#ovPlay'); pl.textContent = O.playing ? '❚❚' : '▶'; pl.classList.toggle('on', O.playing); pl.setAttribute('aria-label', O.playing ? 'Pausa' : 'Spela');
   if (sc) $('#ovVoice').innerHTML = `<option value="">Alla stämmor</option>` + sc.voices.map((v, i) => `<option value="${i}"${v === O.voice ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
@@ -3919,21 +3982,43 @@ function ovUi(){
   $('#ovOnly').setAttribute('aria-pressed', !!set.only);
   $('#ovRate').value = set.rate; $('#ovRateTxt').textContent = set.rate + ' %';
   $('#ovKlick').setAttribute('aria-pressed', !!set.klick); $('#ovInr').setAttribute('aria-pressed', !!set.inr);
-  const lb = $('#ovLoop'), L = O.loop; lb.setAttribute('aria-pressed', !!(L || O.pick));
-  lb.textContent = L ? `⟲ Takt ${sc.bars[L.a].m.n}${sc.bars[L.b].m.n !== sc.bars[L.a].m.n ? '–' + sc.bars[L.b].m.n : ''} ✕` : O.pick ? '⟲ Avbryt' : '⟲ Repetera';
+  ovLoopTxt($('#ovLoop'));
+  $('#ovBand').hidden = !(sc && sc.voices.some(v => v.komp) && sc.voices.some(v => !v.komp)); $('#ovBand').setAttribute('aria-pressed', !!set.band);
   $('#ovLjud').value = tonSet().ljud; $('#ovLjudLab').hidden = !PIANO_OK;
+}
+function ovLoopTxt(lb){
+  const L = O.loop, sc = O.sc; lb.setAttribute('aria-pressed', !!(L || O.pick));
+  lb.textContent = L ? `⟲ Takt ${sc.bars[L.a].m.n}${sc.bars[L.b].m.n !== sc.bars[L.a].m.n ? '–' + sc.bars[L.b].m.n : ''} ✕` : O.pick ? '⟲ Avbryt' : '⟲ Repetera';
+}
+// Repetera: första och sista takten väljs med tryck i noterna
+function ovPickBar(mid){
+  const bars = O.sc.bars;
+  if (O.pick.a == null) { O.pick.a = bars.findIndex(b => b.m.id === mid); ovMarks(); toastLibOv('Tryck på sista takten'); return; }
+  let a = O.pick.a, b = bars.findIndex((z, i) => i >= a && z.m.id === mid);
+  if (b < 0) { b = a; a = bars.findIndex(z => z.m.id === mid); }
+  O.pick = null; O.loop = { a, b }; ovUi(); ovLight(new Set()); ovPlace(bars[a].t); ovMarks(); ovRestart();
+}
+function ovTapNote(id){
+  // Samma not kan spelas flera gånger (repris): ta den gång som ligger närmast där man är
+  let ev = null, seg = null;
+  for (const c of O.sc.evs) for (const s of c.segs) if (s.id === id && (!seg || Math.abs(s.t - O.pos) < Math.abs(seg.t - O.pos))) { ev = c; seg = s; }
+  if (!ev) return;
+  if (O.playing) { ovStop(); O.pos = seg.t; ovPlay(); return; }
+  ovShow(seg.t, [ev]); ovSound([ev]);
+  if (!O.voice) ovNow(`${ovName(ev)} · ${ev.v.map(v => v.name).join(' + ')}`);
 }
 $('#ovClose').onclick = closeOva;
 $('#ovPlay').onclick = () => { if (O.playing) ovStop(); else ovPlay(); };
-$('#ovStart').onclick = () => { if (!O.sc) return; const on = O.playing; if (on) ovStop(); ovLight(new Set()); $('#ovNow').textContent = '–'; ovPlace(O.loop ? O.sc.bars[O.loop.a].t : 0); if (on) ovPlay(); };
+$('#ovStart').onclick = () => { if (!O.sc) return; const on = O.playing; if (on) ovStop(); ovLight(new Set()); ovNow('–'); ovPlace(O.loop ? O.sc.bars[O.loop.a].t : 0); if (on) ovPlay(); };
 $('#ovPrev').onclick = () => ovMove(-1);
 $('#ovNext').onclick = () => ovMove(1);
-$('#ovVoice').onchange = e => { if (!O.sc) return; const v = e.target.value === '' ? null : O.sc.voices[+e.target.value]; O.voice = v; ovSave({ voice: v ? v.name : '' }); ovKeep(() => ovDraw(ovSet().only)); ovUi(); ovMix(); if (!O.playing && O.lit.size) $('#ovNow').textContent = ovNowTxt(ovEvs().filter(x => x.segs.some(s => Math.abs(s.t - O.pos) < 2))); ovRestart(); };
+$('#ovVoice').onchange = e => { if (!O.sc) return; const v = e.target.value === '' ? null : O.sc.voices[+e.target.value]; O.voice = v; ovSave({ voice: v ? v.name : '' }); ovKeep(() => ovDraw(ovSet().only)); ovUi(); ovMix(); if (!O.playing && O.lit.size) ovNow(ovNowTxt(ovEvs().filter(x => x.segs.some(s => Math.abs(s.t - O.pos) < 2)))); ovRestart(); };
 $('#ovOnly').onclick = () => { if (!O.sc) return; ovSave({ only: !ovSet().only }); ovKeep(() => ovDraw(true)); ovUi(); };
 document.querySelectorAll('#ovMix [data-m]').forEach(b => b.onclick = () => { ovSave({ mix: b.dataset.m }); ovUi(); ovMix(); });
 $('#ovRate').oninput = e => { $('#ovRateTxt').textContent = e.target.value + ' %'; };
 $('#ovRate').onchange = e => { ovSave({ rate: Math.max(30, Math.min(130, +e.target.value || 100)) }); ovUi(); ovRestart(); };
 $('#ovKlick').onclick = () => { ovSave({ klick: !ovSet().klick }); ovUi(); };
+$('#ovBand').onclick = () => { ovSave({ band: !ovSet().band }); ovUi(); };
 $('#ovInr').onclick = () => { ovSave({ inr: !ovSet().inr }); ovUi(); };
 $('#ovLjud').onchange = e => { tonSave({ ljud: e.target.value }); PIANO.failed = false; ovRestart(); };
 $('#ovSmall').onclick = () => { ovSave({ size: Math.max(0.6, Math.round((ovSet().size - 0.15) * 100) / 100) }); ovKeep(() => ovDraw(false)); };
@@ -3950,22 +4035,12 @@ $('#ovScroll').addEventListener('click', e => {
   const o = $('#ovSvg').getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top;
   if (O.pick) {
     const hit = [...O.barBox.entries()].find(([, b]) => x >= b.x && x <= b.x + b.w && y >= b.y - 30 && y <= b.y + b.h + 30); if (!hit) return;
-    const bars = O.sc.bars;
-    if (O.pick.a == null) { O.pick.a = bars.findIndex(b => b.m.id === hit[0]); ovMarks(); toastLibOv('Tryck på sista takten'); return; }
-    let a = O.pick.a, b = bars.findIndex((z, i) => i >= a && z.m.id === hit[0]);
-    if (b < 0) { b = a; a = bars.findIndex(z => z.m.id === hit[0]); }
-    O.pick = null; O.loop = { a, b }; ovMarks(); ovUi(); ovLight(new Set()); ovPlace(bars[a].t); ovRestart(); return;
+    ovPickBar(hit[0]); return;
   }
   let best = null, bd = 34;
   for (const b of O.boxes) { const d = Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h)); if (d < bd) { bd = d; best = b; } }
   if (!best) return;
-  // Samma not kan spelas flera gånger (repris): ta den gång som ligger närmast där man är
-  let ev = null, seg = null;
-  for (const c of O.sc.evs) for (const s of c.segs) if (s.id === best.id && (!seg || Math.abs(s.t - O.pos) < Math.abs(seg.t - O.pos))) { ev = c; seg = s; }
-  if (!ev) return;
-  if (O.playing) { ovStop(); O.pos = seg.t; ovPlay(); return; }
-  ovShow(seg.t, [ev]); ovSound([ev]);
-  if (!O.voice) $('#ovNow').textContent = `${ovName(ev)} · ${ev.v.map(v => v.name).join(' + ')}`;
+  ovTapNote(best.id);
 });
 document.addEventListener('keydown', e => {
   if (!O.open || !$('#modal').hidden || /input|select|textarea/i.test(e.target.tagName || '')) return;
@@ -3977,7 +4052,302 @@ document.addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && O.playing) ovStop(); });
 let ovRsT = null, ovW = 0;
 window.addEventListener('resize', () => { if (!O.open) return; clearTimeout(ovRsT); ovRsT = setTimeout(() => { const w = $('#ovScroll').clientWidth; if (O.sc && w !== ovW) { ovW = w; ovKeep(() => ovDraw(false)); } }, 250); });
-$('#vOva').onclick = () => openOva(V.queue[V.qi]);
+$('#vOva').onclick = () => { if (O.pv) pvClose(); else pvOpen(V.queue[V.qi]); };
+
+/* ---------- Spela i pdf:en: MusicXML-filen spelar, pdf:en visas ---------- */
+// 1. pdfGeom läser nothuvuden, klaver, notlinjer och taktstreck ur pdf:ens ritkommandon (noter från MuseScore m.fl.
+//    program med SMuFL-typsnitt, där varje nothuvud är ett tecken). Skannade noter har inga sådana tecken.
+// 2. alignPdf parar ihop pdf:ens takter och notrader med MusicXML-filens, på själva tonerna. Filerna får ha olika
+//    radbrytning, dolda notrader (t.ex. bandnoterna) och enstaka ändrade takter.
+// Allt annat – ljud, stämval, repetition – är samma motor som i Öva (O.*). O.mode = 'pdf' styr var det visas.
+const PV_HEADS = { 0xE0A0: 1, 0xE0A2: 1, 0xE0A3: 1, 0xE0A4: 1, 0xE0A9: 1, 0xE0B3: 1, 0xE0DB: 1, 0xE0DC: 1, 0xE0DD: 1, 0xE0D9: 1, 0xE0AA: 1, 0xE0AB: 1, 0xE0AF: 1, 0xE0B1: 1, 0xE0BE: 1 };
+const PV_CLEF = { 0xE050: 32, 0xE051: 18, 0xE052: 25, 0xE053: 39, 0xE054: 46, 0xE07A: 32, 0xE05C: 28, 0xE07B: 28, 0xE062: 24, 0xE063: 10, 0xE064: 17, 0xE065: 31, 0xE07C: 24 }; // diatoniskt tonsteg på klavens linje
+async function pdfGeom(page){
+  const O_ = pdfjsLib.OPS, vp = page.getViewport({ scale: 1 }), ol = await page.getOperatorList();
+  const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  const pt = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  let m = vp.transform.slice(), tm = null, lm = null, size = 1, lead = 0, cs = 0; const st = [], heads = [], clefs = [], rests = [], hor = [], ver = [];
+  const line = (x0, y0, x1, y1) => {
+    const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+    if (dy < 0.4 && dx > 5) hor.push({ y: (y0 + y1) / 2, x0: Math.min(x0, x1), x1: Math.max(x0, x1) });
+    else if (dx < 0.4 && dy > 5) ver.push({ x: (x0 + x1) / 2, y0: Math.min(y0, y1), y1: Math.max(y0, y1) });
+  };
+  for (let i = 0; i < ol.fnArray.length; i++) {
+    const f = ol.fnArray[i], a = ol.argsArray[i];
+    if (f === O_.save) st.push([m, size, lead, cs]);
+    else if (f === O_.restore) { const s = st.pop(); if (s) [m, size, lead, cs] = s; }
+    else if (f === O_.transform) m = mul(m, a);
+    else if (f === O_.paintFormXObjectBegin) { st.push([m, size, lead, cs]); if (a && a[0]) m = mul(m, a[0]); }
+    else if (f === O_.paintFormXObjectEnd) { const s = st.pop(); if (s) [m, size, lead, cs] = s; }
+    else if (f === O_.beginText) { tm = [1, 0, 0, 1, 0, 0]; lm = tm; }
+    else if (f === O_.setTextMatrix) { const z = a.length === 6 ? a : a[0]; tm = [z[0], z[1], z[2], z[3], z[4], z[5]]; lm = tm; }
+    else if (f === O_.setFont) size = a[1];
+    else if (f === O_.setLeading) lead = a[0];
+    else if (f === O_.setCharSpacing) cs = a[0];
+    else if (f === O_.moveText || f === O_.setLeadingMoveText) { if (f === O_.setLeadingMoveText) lead = a[1]; lm = mul(lm, [1, 0, 0, 1, a[0], a[1]]); tm = lm; }
+    else if (f === O_.nextLine) { lm = mul(lm, [1, 0, 0, 1, 0, lead]); tm = lm; }
+    else if (f === O_.showText || f === O_.showSpacedText) {
+      for (const g of a[0]) {
+        if (typeof g === 'number') { tm = mul(tm, [1, 0, 0, 1, -g / 1000 * size, 0]); continue; }
+        if (!g) continue;
+        const c = (g.unicode || '').codePointAt(0) || 0, w = (g.width || 0) / 1000 * size;
+        if (c >= 0xE000 && c <= 0xF8FF) {
+          const q = mul(m, tm), [x, y] = pt(q, 0, 0), [x2] = pt(q, w, 0), em = Math.hypot(q[2], q[3]) * Math.abs(size);
+          if (PV_HEADS[c]) heads.push({ x, y, w: Math.abs(x2 - x), em });
+          else if (PV_CLEF[c] != null) clefs.push({ x, y, ref: PV_CLEF[c] });
+          else if (c >= 0xE4E0 && c <= 0xE4FF) rests.push({ x, y });
+        }
+        tm = mul(tm, [1, 0, 0, 1, w + cs, 0]);
+      }
+    } else if (f === O_.constructPath) {
+      const d = a[1] && a[1][0]; if (!d || !d.length || d.length > 400) continue;
+      let cx = 0, cy = 0, sx = 0, sy = 0, curve = false; const seg = [];
+      for (let k = 0; k < d.length;) {
+        const op = d[k++];
+        if (op === 0) { cx = sx = d[k++]; cy = sy = d[k++]; }
+        else if (op === 1) { const x = d[k++], y = d[k++]; seg.push([...pt(m, cx, cy), ...pt(m, x, y)]); cx = x; cy = y; }
+        else if (op === 2) { curve = true; k += 6; } else if (op === 3) { curve = true; k += 4; }
+        else if (op === 4) { cx = sx; cy = sy; } else break;
+      }
+      if (curve || seg.length > 8) continue;
+      if (seg.length === 1) line(...seg[0]);
+      else if (seg.length >= 3) { // smal rektangel = linje
+        const xs = seg.flatMap(s => [s[0], s[2]]), ys = seg.flatMap(s => [s[1], s[3]]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        if (y1 - y0 < 1.6 && x1 - x0 > 5) line(x0, (y0 + y1) / 2, x1, (y0 + y1) / 2); else if (x1 - x0 < 4 && y1 - y0 > 5) line((x0 + x1) / 2, y0, (x0 + x1) / 2, y1);
+      }
+    }
+  }
+  // Notlinjer: vågräta streck på samma höjd som hänger ihop
+  hor.sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  const rows = [];
+  for (const h of hor) {
+    const r = rows.findLast(z => Math.abs(z.y - h.y) < 0.35 && h.x0 <= z.x1 + 2.5 && h.x1 >= z.x0 - 2.5);
+    if (r) { r.x0 = Math.min(r.x0, h.x0); r.x1 = Math.max(r.x1, h.x1); } else rows.push({ ...h });
+  }
+  const long = rows.filter(r => r.x1 - r.x0 > 40).sort((a, b) => a.y - b.y), staves = [], used = new Set();
+  for (let i = 0; i < long.length; i++) {
+    if (used.has(i)) continue;
+    const a = long[i], got = [i];
+    for (let j = i + 1; j < long.length && got.length < 5; j++) {
+      const b = long[j], last = long[got[got.length - 1]], sp = got.length > 1 ? (last.y - a.y) / (got.length - 1) : 0, d = b.y - last.y;
+      if (used.has(j) || Math.abs(b.x0 - a.x0) > 3 || Math.abs(b.x1 - a.x1) > 3) continue;
+      if (sp ? Math.abs(d - sp) < sp * 0.12 : d > 2 && d < 16) got.push(j); else if (d > (sp || 16) * 1.2) break;
+    }
+    if (got.length < 5) continue;
+    got.forEach(k => used.add(k));
+    staves.push({ x0: a.x0, x1: a.x1, top: a.y, bot: long[got[4]].y, sp: (long[got[4]].y - a.y) / 4 });
+  }
+  staves.sort((a, b) => a.top - b.top);
+  // System: notrader som hålls ihop av ett lodrätt streck längst till vänster
+  const systems = [];
+  for (const s of staves) {
+    const p = systems[systems.length - 1], q = p && p.staves[p.staves.length - 1];
+    const joined = q && ver.some(v => Math.abs(v.x - s.x0) < s.sp * 2 && v.y0 <= q.bot + s.sp * 0.5 && v.y1 >= s.top - s.sp * 0.5);
+    if (joined) p.staves.push(s); else systems.push({ staves: [s] });
+  }
+  const inStaff = (s, y) => y > s.top - s.sp * 7 && y < s.bot + s.sp * 7;
+  const near = (y, x) => { let b = null, bd = 1e9; for (const s of staves) { if (x < s.x0 - 5 || x > s.x1 + 5 || !inStaff(s, y)) continue; const d = y < s.top ? s.top - y : y > s.bot ? y - s.bot : 0; if (d < bd) { bd = d; b = s; } } return b; };
+  const em = heads.map(h => h.em).sort((a, b) => a - b)[Math.floor(heads.length / 2)] || 0;
+  for (const s of staves) { s.heads = []; s.clefs = []; s.rests = []; }
+  const pos = (s, y) => Math.round((s.bot - y) / s.sp * 2); // 0 = nedersta linjen
+  for (const c of clefs) { const s = near(c.y, c.x); if (s) s.clefs.push({ x: c.x, off: c.ref - pos(s, c.y) }); }
+  for (const r of rests) { const s = near(r.y, r.x); if (s) s.rests.push(r); }
+  for (const h of heads) {
+    if (h.em < em * 0.8) continue; // förslag och stödnoter
+    const s = near(h.y, h.x); if (!s) continue;
+    const c = s.clefs.filter(z => z.x < h.x).sort((a, b) => b.x - a.x)[0];
+    s.heads.push({ x: h.x, y: h.y, w: h.w || s.sp * 1.2, pos: pos(s, h.y), off: c ? c.off : null });
+  }
+  for (const y of systems) {
+    const a = y.staves[0], z = y.staves[y.staves.length - 1], sp = a.sp; y.top = a.top; y.bot = z.bot; y.sp = sp;
+    // Taktstreck: finns på samma ställe i alla systemets notrader
+    const on = s => ver.filter(v => v.y0 < s.top + s.sp * 0.4 && v.y1 > s.bot - s.sp * 0.4 && (y.staves.length > 1 || !s.heads.some(h => (Math.abs(v.x - h.x) < s.sp * 0.3 || Math.abs(v.x - h.x - h.w) < s.sp * 0.3) && (Math.abs(v.y0 - h.y) < s.sp * 0.6 || Math.abs(v.y1 - h.y) < s.sp * 0.6)))).map(v => v.x);
+    let xs = on(a).filter(x => y.staves.slice(1).every(s => on(s).some(q => Math.abs(q - x) < sp * 0.4))).sort((p, q) => p - q);
+    const cl = []; for (const x of xs) { const c = cl[cl.length - 1]; if (c && x - c.b < sp * 1.6) c.b = x; else cl.push({ a: x, b: x }); }
+    let bars = []; let from = a.x0;
+    for (const c of cl) { if (c.b - a.x0 < sp * 2) { from = c.b; continue; } bars.push({ x0: from, x1: c.a }); from = c.b; }
+    if (a.x1 - from > sp * 4) bars.push({ x0: from, x1: a.x1 });
+    // Bitar utan toner och pauser (t.ex. bara klav och repristecken) hör till nästa takt
+    const has = b => y.staves.some(s => s.heads.some(h => h.x >= b.x0 - 1 && h.x < b.x1) || s.rests.some(r => r.x >= b.x0 - 1 && r.x < b.x1));
+    const out = []; let carry = null;
+    for (const b of bars) { const q = carry != null ? { ...b, x0: carry } : b; if (!has(q)) { carry = q.x0; continue; } carry = null; out.push(q); }
+    y.bars = out;
+  }
+  return { w: vp.width, h: vp.height, systems };
+}
+const pvBag = l => { const m = new Map(); for (const d of l) m.set(d, (m.get(d) || 0) + 1); return m; };
+function pvDice(a, b){ let n = 0, na = 0, nb = 0; for (const c of a.values()) na += c; for (const c of b.values()) nb += c; for (const [k, c] of a) n += Math.min(c, b.get(k) || 0); return { n, na, nb }; }
+// Para ihop: pages = [pdfGeom …], sc = buildScore. Svar: { notes: id → ruta, bars: takt-id → ruta, share, staves }
+function alignPdf(pages, sc){
+  const P = [];
+  pages.forEach((g, pi) => g.systems.forEach(y => y.bars.forEach(b => P.push({ page: pi + 1, g, y, b, st: y.staves.map(s => { const h = s.heads.filter(q => q.x >= b.x0 - 1 && q.x < b.x1).sort((q, r) => q.x - r.x); return { h, bag: pvBag(h.map(q => q.pos + (q.off == null ? 30 : q.off))) }; }) }))));
+  const seg = new Map(); for (const e of sc.evs) for (const s of e.segs) if (!seg.has(s.id)) seg.set(s.id, s.t);
+  const names = [...new Set([...sc.info.values()].map(f => f.s.n))].sort((a, b) => a - b), X = [], xi = new Map();
+  for (const m of [...sc.measures.values()].sort((a, b) => a.i - b.i)) { xi.set(m.id, X.length); X.push({ m, st: names.map(() => ({ h: [], bag: null })) }); }
+  for (const [id, f] of sc.info) { if (f.grace || !seg.has(id)) continue; const x = X[xi.get(f.mid)]; if (x) x.st[names.indexOf(f.s.n)].h.push({ id, t: seg.get(id), dia: f.dia }); }
+  for (const x of X) for (const s of x.st) s.bag = pvBag([...new Set(s.h.map(q => q.t + '|' + q.dia))].map(k => +k.split('|')[1]));
+  if (!P.length || !X.length) return null;
+  // Likhet mellan en pdf-takt och en MusicXML-takt: bästa placering av notraderna i ordning
+  const sim = (p, x) => {
+    const k = p.st.length, n = names.length; let row = new Float64Array(n + 1), tot = 0;
+    for (const s of p.st) tot += s.h.length;
+    if (!tot) return x.st.some(s => s.bag.size) ? (x.st.filter(s => !s.bag.size).length >= k ? 0.25 : 0) : 0.4;
+    for (let i = 1; i <= k; i++) { const nx = new Float64Array(n + 1); for (let j = 1; j <= n; j++) { const d = pvDice(p.st[i - 1].bag, x.st[j - 1].bag); nx[j] = Math.max(nx[j - 1], row[j], row[j - 1] + d.n - 0.35 * (d.nb - d.n)); } row = nx; }
+    return Math.max(0, row[n] / tot);
+  };
+  const A = P.length, B = X.length, W = B + 1, best = new Float64Array((A + 1) * W), how = new Uint8Array((A + 1) * W);
+  for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) {
+    if (!i && !j) continue; let v = -1e9, h = 0;
+    if (i && j) { v = best[(i - 1) * W + j - 1] + sim(P[i - 1], X[j - 1]) - 0.05; h = 1; }
+    if (i && best[(i - 1) * W + j] - 0.3 > v) { v = best[(i - 1) * W + j] - 0.3; h = 2; }
+    if (j && best[i * W + j - 1] - 0.3 > v) { v = best[i * W + j - 1] - 0.3; h = 3; }
+    best[i * W + j] = v; how[i * W + j] = h;
+  }
+  const pairs = []; for (let i = A, j = B; i || j;) { const h = how[i * W + j]; if (h === 1) { pairs.push([P[--i], X[--j]]); } else if (h === 2) i--; else j--; } pairs.reverse();
+  // Vilken notrad är vilken: avgörs per system, för alla takter i systemet tillsammans
+  const notes = new Map(), bars = new Map(), staves = new Set(), bySys = new Map(); let ok = 0, all = 0;
+  for (const q of pairs) { if (!bySys.has(q[0].y)) bySys.set(q[0].y, []); bySys.get(q[0].y).push(q); }
+  for (const [y, list] of bySys) {
+    const k = y.staves.length, n = names.length, sc_ = [];
+    for (let i = 0; i < k; i++) { sc_.push([]); for (let j = 0; j < n; j++) {
+      let bv = -1, bo = 0;
+      for (const o of [0, 7, -7]) { let v = 0; for (const [p, x] of list) { const a = o ? new Map([...p.st[i].bag].map(([d, c]) => [d + o, c])) : p.st[i].bag, d = pvDice(a, x.st[j].bag); v += d.n - 0.35 * (d.nb - d.n) + (!d.na && !d.nb ? 0.1 : 0); } if (v > bv + (o ? 0.5 : 0)) { bv = v; bo = o; } }
+      sc_[i].push({ v: bv, o: bo });
+    } }
+    const D = Array.from({ length: k + 1 }, () => new Float64Array(n + 1));
+    for (let i = 1; i <= k; i++) for (let j = 1; j <= n; j++) D[i][j] = Math.max(D[i][j - 1], D[i - 1][j], D[i - 1][j - 1] + Math.max(0, sc_[i - 1][j - 1].v) + 0.01);
+    const pick = []; for (let i = k, j = n; i && j;) { if (D[i][j] === D[i][j - 1]) j--; else if (D[i][j] === D[i - 1][j]) i--; else { pick.push([--i, --j]); } }
+    for (const [p, x] of list) {
+      const g = p.g, box = { page: p.page, x: p.b.x0 / g.w, w: (p.b.x1 - p.b.x0) / g.w, y: y.top / g.h, h: (y.bot - y.top) / g.h, sp: y.sp / g.h };
+      let hit = 0, want = 0;
+      for (const [i, j] of pick) {
+        const hs = p.st[i].h.map(q => ({ ...q, dia: q.pos + (q.off == null ? 30 : q.off) + sc_[i][j].o })), xs = x.st[j].h; if (hs.length || xs.length) staves.add(names[j]);
+        want += xs.length;
+        const put = (q, h) => { notes.set(q.id, { page: p.page, x: h.x / g.w, y: h.y / g.h, w: h.w / g.w, h: y.sp / g.h }); h.used = true; q.x = h.x; hit++; };
+        const left = [];
+        for (const d of new Set(xs.map(q => q.dia))) {
+          const ts = [...new Set(xs.filter(q => q.dia === d).map(q => q.t))].sort((a, b) => a - b), hh = hs.filter(h => h.dia === d);
+          if (hh.length === ts.length) ts.forEach((t, z) => xs.filter(q => q.dia === d && q.t === t).forEach(q => put(q, hh[z]))); else left.push(d);
+        }
+        // Olika antal på samma tonsteg (t.ex. två nothuvuden på samma ton): jämför läget i takten
+        const known = xs.filter(q => q.x != null).sort((a, b) => a.t - b.t), T0 = Math.min(...xs.map(q => q.t)), T1 = Math.max(...xs.map(q => q.t)) + 1;
+        const at = t => { let a = null, b = null; for (const q of known) { if (q.t <= t) a = q; if (q.t >= t && !b) b = q; } if (a && b) return a.t === b.t ? a.x : a.x + (b.x - a.x) * (t - a.t) / (b.t - a.t); const xa = p.b.x0 + y.sp * 2, xb = p.b.x1; return xa + (xb - xa) * (t - T0) / (T1 - T0 || 1); };
+        for (const d of left) for (const q of xs.filter(z => z.dia === d)) { const h = hs.filter(z => z.dia === d).sort((a, b) => Math.abs(a.x - at(q.t)) - Math.abs(b.x - at(q.t)))[0]; if (h && Math.abs(h.x - at(q.t)) < y.sp * 9) put(q, h); }
+        for (const q of xs) delete q.x;
+      }
+      ok += hit; all += want; box.ok = !want || hit / want > 0.6;
+      if (want && hit / want < 0.25) continue; // takten är en annan i pdf:en – visa inget fel
+      bars.set(x.m.id, box);
+    }
+  }
+  return { notes, bars, share: all ? ok / all : 0, staves, miss: X.filter(x => !bars.has(x.m.id) || !bars.get(x.m.id).ok).map(x => x.m.n) };
+}
+
+const hl = $('#hlLayer');
+async function pvOpen(id){
+  const n = S.noter[id]; if (!V.open || !hasMx(n)) return;
+  const tok = ++O.tok; ovStop(); mStop(); $('#ton').hidden = true; tonStop(); $('#metro').hidden = true; renderMetro(); if (!$('#piano').hidden) openPiano(false);
+  Object.assign(O, { mode: 'pdf', pv: true, id, sc: null, map: null, voice: null, pos: 0, loop: null, pick: null, follow: true, lit: new Set() });
+  $('#pv').hidden = false; $('#pv').classList.add('wait'); $('#pvNow').textContent = 'Förbereder…'; $('#pvBar').textContent = ''; showBar(false); pvUi(); pvFit();
+  audioCtx();
+  try {
+    const [xml, tk, doc] = await Promise.all([getMx(id), loadVerovio(), getDoc(id)]);
+    await sleep(30); if (tok !== O.tok) return;
+    tk.setOptions({ breaks: 'auto', pageWidth: 2100, scale: 40 }); const sc = buildScore(tk, xml);
+    const pages = []; for (let p = 1; p <= doc.numPages; p++) { pages.push(await pdfGeom(await doc.getPage(p))); if (tok !== O.tok) return; }
+    const map = alignPdf(pages, sc);
+    if (!map || map.share < 0.5) { pvClose(); await openOva(id); toastLibOv(pages.some(p => p.systems.some(y => y.staves.some(s => s.heads.length))) ? 'Pdf:en och MusicXML-filen är för olika – visar noterna från MusicXML i stället' : 'Pdf:en går inte att läsa av – visar noterna från MusicXML i stället'); return; }
+    // Dolda notrader i MuseScore som inte heller syns i pdf:en räknas som band
+    for (const v of sc.voices) { const st = [...new Set(sc.evs.filter(e => e.v.includes(v)).map(e => e.nf.s.n))]; if (st.length && st.every(x => sc.hidden.has(x) && !map.staves.has(x))) v.komp = true; }
+    O.sc = sc; O.map = map; pvVoice();
+    $('#pv').classList.remove('wait'); ovNow('–'); ovUi(); pvDraw();
+    const k = map.miss.length; if (k) toast(k > 6 ? `${k} takter skiljer sig mellan pdf:en och MusicXML-filen` : `Takt ${map.miss.join(', ')} skiljer sig mellan pdf:en och MusicXML-filen`);
+    if (PIANO_OK && tonSet().ljud === 'piano') { const c = audioCtx(); if (c) pianoLoad(c, sc.evs.map(e => e.midi)).catch(() => {}); }
+  } catch (e) { if (tok === O.tok) { console.warn('Spela i pdf', e); pvClose(); toast(e && e.message || 'Noterna kunde inte spelas.'); } }
+}
+function pvClose(){
+  if (!O.pv) return; ovStop(); O.tok++; O.pv = false; O.mode = 'ova'; O.sc = null; O.map = null; O.lit = new Set(); O.loop = null; O.pick = null;
+  $('#pv').hidden = true; hl.replaceChildren(); pvFit();
+}
+// Notsidan får plats ovanför spelraden
+function pvFit(){
+  const h = O.pv ? $('#pv').offsetHeight : 0; if ((O.pvH || 0) === h) return; O.pvH = h;
+  $('#viewer').style.setProperty('--pvh', h + 'px'); if (V.open) showPage({ quiet: true, keepSeg: true });
+}
+function pvDraw(){
+  if (!O.pv || !O.map) { hl.replaceChildren(); return; }
+  const pc = v => (v * 100).toFixed(3) + '%'; let h = '';
+  const r = O.loop || (O.pick && O.pick.a != null ? { a: O.pick.a, b: O.pick.a } : null);
+  if (r) for (const id of new Set(O.sc.bars.slice(r.a, r.b + 1).map(b => b.m.id))) { const b = O.map.bars.get(id); if (b && b.page === V.page) h += `<i class="lp" style="left:${pc(b.x)};top:${pc(b.y - b.sp * 2)};width:${pc(b.w)};height:${pc(b.h + b.sp * 4)}"></i>`; }
+  if (O.cur && O.cur.page === V.page) h += `<i class="${O.cur.w ? 'bar' : 'cur'}" style="left:${pc(O.cur.x)};top:${pc(O.cur.y)};${O.cur.w ? `width:${pc(O.cur.w)};` : ''}height:${pc(O.cur.h)}"></i>`;
+  const mine = O.voice ? O.mineIds : null;
+  for (const id of O.lit) { const b = O.map.notes.get(id); if (b && b.page === V.page) h += `<b class="${mine && !mine.has(id) ? 'dim' : ''}" style="left:${pc(b.x - b.w * 0.25)};top:${pc(b.y - b.h * 0.8)};width:${pc(b.w * 1.5)};height:${pc(b.h * 1.6)}"></b>`; }
+  hl.innerHTML = h;
+}
+function pvPlace(t){
+  O.pos = t; if (!O.sc || !O.map) return;
+  const bar = O.sc.bars[ovBarAt(t)], bb = bar && O.map.bars.get(bar.m.id);
+  $('#pvBar').textContent = bar ? (bar.m.n === '0' ? 'Upptakt' : bar.m.n ? 'Takt ' + bar.m.n : '') : '';
+  if (!bb) { O.cur = null; pvDraw(); return; }
+  const here = O.sc.evs.flatMap(e => ovHear(e) ? e.segs.filter(s => Math.abs(s.t - t) < 2) : []).map(s => O.map.notes.get(s.id)).filter(b => b && b.page === bb.page);
+  O.cur = here.length ? { page: bb.page, x: Math.min(...here.map(b => b.x)) - 0.002, y: bb.y - bb.sp * 2, h: bb.h + bb.sp * 4 } : bb.ok ? null : { page: bb.page, x: bb.x, w: bb.w, y: bb.y - bb.sp, h: bb.h + bb.sp * 2 };
+  if (bb.page === V.page) O.follow = true;
+  if (O.follow && bb.page !== V.page) { V.flipDir = bb.page > V.page ? 1 : -1; V.page = bb.page; V.startAt = 0; V.undo = []; V.redo = []; hideUndo(); showPage({ quiet: true }).then(() => pvScroll(bb)); }
+  else if (O.follow) pvScroll(bb);
+  pvDraw();
+}
+// Liggande läge: rulla så att systemet syns
+function pvScroll(bb){
+  if (!V.tall || bb.page !== V.page || V.stroke || V.gesture) return;
+  const { H } = stageSize(), top = (bb.y - bb.sp * 5) * V.pageH, bot = (bb.y + bb.h + bb.sp * 6) * V.pageH;
+  if (top + V.offY >= 0 && bot + V.offY <= H) return;
+  stopInertia(); V.lowY = Math.min(V.minY, V.lowY); V.offY = clampY(-Math.max(0, bot - top > H ? top : top - Math.min(30, (H - (bot - top)) / 3))); placeWrap(true);
+}
+function pvVoice(){
+  const want = fold(ovSet().voice), vs = O.sc.voices;
+  O.voice = want ? vs.find(v => fold(v.name) === want) || vs.find(v => !v.komp && fold(v.name).startsWith(want)) || vs.find(v => !v.komp && want.startsWith(fold(v.name))) || null : null; pvMine();
+}
+function pvMine(){ O.mineIds = O.voice && O.sc ? new Set(O.sc.evs.filter(e => e.v.includes(O.voice)).flatMap(e => e.segs.map(s => s.id))) : null; }
+// Tryck på sidan när spelraden är öppen. true = trycket användes (annars bläddrar det som vanligt)
+function pvTap(e){
+  if (!O.pv || !O.map || !O.sc || wrap.hidden) return false;
+  const r = wrap.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (O.pick) {
+    const hit = [...O.map.bars].find(([, b]) => b.page === V.page && x >= b.x * r.width && x <= (b.x + b.w) * r.width && y >= (b.y - b.sp * 4) * r.height && y <= (b.y + b.h + b.sp * 4) * r.height);
+    if (hit) ovPickBar(hit[0]); return true;
+  }
+  let best = null, bd = 20;
+  for (const [id, b] of O.map.notes) { if (b.page !== V.page) continue; const d = Math.hypot(Math.max(b.x * r.width - x, 0, x - (b.x + b.w) * r.width), Math.max((b.y - b.h / 2) * r.height - y, 0, y - (b.y + b.h / 2) * r.height)); if (d < bd) { bd = d; best = id; } }
+  if (!best) return false;
+  ovTapNote(best); return true;
+}
+function pvUi(){
+  const set = ovSet(), sc = O.sc, pl = $('#pvPlay'); pl.textContent = O.playing ? '❚❚' : '▶'; pl.classList.toggle('on', O.playing); pl.setAttribute('aria-label', O.playing ? 'Pausa' : 'Spela');
+  $('#pvVoice').innerHTML = `<option value="">Alla stämmor</option>` + (sc ? sc.voices.map((v, i) => `<option value="${i}"${v === O.voice ? ' selected' : ''}>${esc(v.name)}</option>`).join('') : '');
+  $('#pvMix').value = set.mix; $('#pvMix').hidden = !O.voice;
+  $('#pvRate').value = set.rate; $('#pvRateTxt').textContent = set.rate + ' %';
+  $('#pvKlick').setAttribute('aria-pressed', !!set.klick); $('#pvInr').setAttribute('aria-pressed', !!set.inr);
+  $('#pvBand').hidden = !(sc && sc.voices.some(v => v.komp) && sc.voices.some(v => !v.komp)); $('#pvBand').setAttribute('aria-pressed', !!set.band);
+  ovLoopTxt($('#pvLoop')); $('#pvLjud').value = tonSet().ljud; $('#pvMoreRow').hidden = !set.more; $('#pvGear').setAttribute('aria-pressed', !!set.more);
+  pvFit();
+}
+$('#pvPlay').onclick = () => $('#ovPlay').onclick();
+$('#pvPrev').onclick = () => ovMove(-1);
+$('#pvNext').onclick = () => ovMove(1);
+$('#pvStart').onclick = () => $('#ovStart').onclick();
+$('#pvLoop').onclick = () => $('#ovLoop').onclick();
+$('#pvKlick').onclick = () => $('#ovKlick').onclick();
+$('#pvInr').onclick = () => $('#ovInr').onclick();
+$('#pvBand').onclick = () => $('#ovBand').onclick();
+$('#pvRate').oninput = e => { $('#pvRateTxt').textContent = e.target.value + ' %'; };
+$('#pvRate').onchange = e => $('#ovRate').onchange(e);
+$('#pvLjud').onchange = e => $('#ovLjud').onchange(e);
+$('#pvMix').onchange = e => { ovSave({ mix: e.target.value }); ovUi(); ovMix(); };
+$('#pvVoice').onchange = e => { if (!O.sc) return; const v = e.target.value === '' ? null : O.sc.voices[+e.target.value]; O.voice = v; ovSave({ voice: v ? v.name : '' }); pvMine(); ovUi(); ovMix(); pvDraw(); ovRestart(); };
+$('#pvGear').onclick = () => { ovSave({ more: !ovSet().more }); pvUi(); };
+$('#pvOnly').onclick = () => { const id = O.id; pvClose(); openOva(id); };
+$('#pvClose').onclick = pvClose;
+window.addEventListener('resize', () => { if (O.pv) pvFit(); });
 
 /* -- Lägg in MusicXML i hemskärmsappen -- */
 $('#mxBtn').onclick = () => { S.mxTarget = null; $('#mxIn').click(); };
@@ -4001,7 +4371,7 @@ $('#mxIn').onchange = async e => {
     rows.push(r);
   }
   const notes = Object.values(S.noter).sort((a, b) => collator.compare(a.titel, b.titel));
-  openModal(`<h2>Lägg till MusicXML</h2><p style="font-size:14px;color:var(--muted)">Varje fil kopplas till en not i biblioteket. Där dyker knappen ▶ Öva upp.</p>
+  openModal(`<h2>Lägg till MusicXML</h2><p style="font-size:14px;color:var(--muted)">Varje fil kopplas till en not i biblioteket. Där dyker knappen ▶ Spela upp.</p>
     <div class="list">${rows.map((r, i) => `<div style="padding:10px 14px;border-bottom:1px solid var(--line)"><div style="font-weight:600">${esc(r.f.name)}</div>` +
       (r.fel ? `<div style="color:var(--err);font-size:14px">${esc(r.fel)}</div>` : `<label class="field" style="margin-top:6px"><select data-mxr="${i}"><option value="">Hoppa över${r.id ? '' : ' – hittade ingen not med samma titel'}</option>${notes.map(n => `<option value="${esc(n.id)}"${n.id === r.id ? ' selected' : ''}>${esc(n.titel)}${n.mx ? ' (ersätter)' : ''}</option>`).join('')}</select></label>`) + `</div>`).join('')}</div>
     <div class="actions"><button class="btn" id="mxNo">Avbryt</button><button class="btn primary" id="mxOk"${rows.every(r => r.fel) ? ' disabled' : ''}>Lägg till</button></div>`);
