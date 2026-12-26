@@ -239,6 +239,14 @@ body.alpha-pad .app{padding-right:44px}
 #hlLayer i.cur{width:3px;margin-left:-3px;border-radius:2px;background:#f3a06a}
 #hlLayer i.bar{background:#fde3d0;border-radius:4px}
 #hlLayer i.lp{background:#fdf0c4}
+#hlLayer i.df{background:#fde0dc;border-radius:4px}
+#hlLayer b.df{background:none;border:2px solid #d0372c}
+#pvWarn{color:var(--warn);border-color:#e6cd9c}
+#pvDiff{position:absolute;right:10px;bottom:calc(var(--pvh) + 10px);z-index:8;width:min(400px,calc(100vw - 20px));max-height:min(46vh,420px);display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#pvDiff .dl{overflow:auto;border-top:1px solid var(--line)}
+#pvDiff .dl button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 6px;min-height:44px;font-size:15px}
+#pvDiff .dl button span{color:var(--muted)}
+#pvDiff .dl button[aria-current=true]{background:var(--acc-soft)}
 #viewer{--pvh:0px}
 #viewer #stage{bottom:var(--pvh)}
 #viewer #qSwap{bottom:calc(var(--pvh) + env(safe-area-inset-bottom) + 14px)}
@@ -404,6 +412,7 @@ body.alpha-pad .app{padding-right:44px}
     <p class="thint">Tryck på tangenterna för att lägga till toner, högst 8. Tryck på en ton för att höra den, ✕ tar bort den. Tonerna sparas för noten. I metronomens tempo kommer en ton per slag och ackordet ligger en takt.<span id="tCredit"> Pianoljud: Salamander Grand Piano av Alexander Holm (CC BY 3.0).</span></p>
   </div>
   <div id="zoomPill" hidden><span id="zoomTxt"></span><button class="btn primary" id="zoomSave">Spara för den här noten</button><button class="btn" id="zoomReset">Återställ</button></div>
+  <div id="pvDiff" hidden></div>
   <div id="pv" hidden>
     <div class="prow">
       <button class="tb" id="pvStart" title="Till början" aria-label="Till början">⏮︎</button>
@@ -413,6 +422,7 @@ body.alpha-pad .app{padding-right:44px}
       <div id="pvNowBox"><span id="pvNow">–</span><span id="pvBar"></span></div>
       <select id="pvVoice" aria-label="Stämma"></select>
       <select id="pvMix" aria-label="Vad som hörs" hidden><option value="alla">Alla lika</option><option value="stark">Min starkast</option><option value="bara">Bara min</option><option value="utan">Alla utom min</option></select>
+      <button class="tb" id="pvWarn" title="Takter där pdf:en och MusicXML-filen skiljer sig" hidden></button>
       <button class="tb" id="pvGear" title="Tempo, repetera, klick och ljud">Mer</button>
       <button class="tb" id="pvClose" title="Stäng spelraden" aria-label="Stäng spelraden">✕</button>
     </div>
@@ -3740,9 +3750,15 @@ function buildScore(tk, xml){
     for (let q = start, k = 0; q < b.qEnd - 0.01; q += step, k++) if (q >= b.q - 0.01) beats.push({ t: toT(q), hard: k === 0 });
   }
   // Notrader som var gömda i notprogrammet när filen gjordes
-  const hidden = new Set(); let sn = 0;
-  for (const p of xml.split(/<part id=/).slice(1)) { const k = Math.max(1, ...[...p.matchAll(/<staves>(\d+)/g)].map(z => +z[1])), first = p.slice(0, p.indexOf('</measure>')); for (let i = 1; i <= k; i++) { sn++; const d = [...first.matchAll(/<staff-details([^>]*)>/g)].find(z => k === 1 || new RegExp(`number="${i}"`).test(z[1])); if (d && /print-object="no"/.test(d[1])) hidden.add(String(sn)); } }
-  return { mei: doc, meiTxt, info, measures, hidden, evs, bars, beats, voices, end, base };
+  const hidden = new Set(), flag = new Set(); let sn = 0;
+  for (const p of xml.split(/<part id=/).slice(1)) { const k = Math.max(1, ...[...p.matchAll(/<staves>(\d+)/g)].map(z => +z[1])), first = p.slice(0, p.indexOf('</measure>')); for (let i = 1; i <= k; i++) { sn++; const d = [...first.matchAll(/<staff-details([^>]*)>/g)].find(z => k === 1 || new RegExp(`number="${i}"`).test(z[1])); if (d && /print-object="no"/.test(d[1])) flag.add(String(sn)); } }
+  // Även en rad som bara är tom i första systemet får märkningen. Säkert gömd = den har toner där, eller heter inte som en körstämma.
+  const sys2 = [...xml.split(/<part id=/)[1].matchAll(/<measure number="([^"]*)"[^>]*>(?:(?!<\/measure>)[\s\S])*?<print[^>]*new-(?:system|page)="yes"/g)][0], cut_ = sys2 ? [...measures.values()].findIndex(m => m.n === sys2[1]) : 0;
+  const early = new Set(); for (const f of info.values()) { const m = measures.get(f.mid); if (m && cut_ > 0 && m.i < cut_) early.add(f.s.n); }
+  for (const n of flag) { const s = staves.get(n); if (s && (early.has(n) || !OV_FAMILJ.test(s.name))) hidden.add(n); }
+  const own = v => [...staves.values()].filter(s => s.v && s.v.includes(v));
+  if (voices.some(v => !v.komp && !own(v).every(s => hidden.has(s.n)))) for (const v of voices) if (own(v).length && own(v).every(s => hidden.has(s.n))) { v.komp = true; v.dold = true; }
+  return { mei: doc, meiTxt, info, measures, hidden, flag, evs, bars, beats, voices, end, base };
 }
 
 /* -- Visning och uppspelning -- */
@@ -3990,7 +4006,7 @@ function ovUi(){
   if (O.mode === 'pdf') { pvUi(); return; }
   const set = ovSet(), sc = O.sc;
   const pl = $('#ovPlay'); pl.textContent = O.playing ? '❚❚' : '▶'; pl.classList.toggle('on', O.playing); pl.setAttribute('aria-label', O.playing ? 'Pausa' : 'Spela');
-  if (sc) $('#ovVoice').innerHTML = `<option value="">Alla stämmor</option>` + sc.voices.map((v, i) => `<option value="${i}"${v === O.voice ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
+  if (sc) $('#ovVoice').innerHTML = ovOpts();
   $('#ovMine').hidden = !O.voice;
   document.querySelectorAll('#ovMix [data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === set.mix));
   $('#ovOnly').setAttribute('aria-pressed', !!set.only);
@@ -4139,7 +4155,7 @@ async function pdfGeom(page){
     const r = rows.findLast(z => Math.abs(z.y - h.y) < 0.35 && h.x0 <= z.x1 + 2.5 && h.x1 >= z.x0 - 2.5);
     if (r) { r.x0 = Math.min(r.x0, h.x0); r.x1 = Math.max(r.x1, h.x1); } else rows.push({ ...h });
   }
-  const long = rows.filter(r => r.x1 - r.x0 > 40).sort((a, b) => a.y - b.y), staves = [], used = new Set();
+  const long = rows.filter(r => r.x1 - r.x0 > 22).sort((a, b) => a.y - b.y), staves = [], used = new Set();
   for (let i = 0; i < long.length; i++) {
     if (used.has(i)) continue;
     const a = long[i], got = [i];
@@ -4152,16 +4168,32 @@ async function pdfGeom(page){
     got.forEach(k => used.add(k));
     staves.push({ x0: a.x0, x1: a.x1, top: a.y, bot: long[got[4]].y, sp: (long[got[4]].y - a.y) / 4 });
   }
+  // Avklippta notrader (MuseScore ”cutaway”): samma rad ritas i flera bitar, bara där stämman sjunger
+  staves.sort((a, b) => a.top - b.top || a.x0 - b.x0);
+  for (let i = 0; i < staves.length; i++) {
+    const s = staves[i]; s.segs = [{ x0: s.x0, x1: s.x1 }];
+    for (let j = i + 1; j < staves.length; j++) { const q = staves[j]; if (Math.abs(q.top - s.top) > s.sp * 0.3 || Math.abs(q.sp - s.sp) > 0.2) continue; s.segs.push({ x0: q.x0, x1: q.x1 }); staves.splice(j--, 1); }
+    s.x0 = Math.min(...s.segs.map(q => q.x0)); s.x1 = Math.max(...s.segs.map(q => q.x1));
+  }
   staves.sort((a, b) => a.top - b.top);
-  // System: notrader som hålls ihop av ett lodrätt streck längst till vänster
+  // System: notrader som hålls ihop av ett lodrätt streck eller en klammer längst till vänster
+  const pageL = Math.min(...staves.map(s => s.x0)), pageR = Math.max(...staves.map(s => s.x1));
+  const bl = (s, x) => ver.some(v => Math.abs(v.x - x) < s.sp * 0.6 && v.y0 < s.top + s.sp * 0.4 && v.y1 > s.bot - s.sp * 0.4);
+  // Utan klammer: en avklippt rad hör till systemet om den börjar och slutar vid den andra radens taktstreck
+  const edges = s => s.segs.flatMap(q => [q.x0, q.x1]).filter(x => x > pageL + s.sp * 4 && x < pageR - s.sp * 2);
+  const fits = (a, b) => { const e = edges(a); return e.length > 0 && e.every(x => bl(b, x)); };
+  // … och bara om taktstrecken i övrigt sitter lika (annars är det nästa system)
+  const isStem = (v, sp) => heads.some(q => (Math.abs(v.x - q.x) < sp * 0.35 || Math.abs(v.x - q.x - q.w) < sp * 0.35) && (Math.abs(v.y0 - q.y) < sp * 0.7 || Math.abs(v.y1 - q.y) < sp * 0.7));
+  const inner = s => ver.filter(v => !isStem(v, s.sp) && v.y0 < s.top + s.sp * 0.4 && v.y0 > s.top - s.sp * 0.6 && v.y1 > s.bot - s.sp * 0.4 && v.y1 < s.bot + s.sp * 40 && s.segs.some(q => v.x > q.x0 - 1 && v.x < q.x1 + 1)).map(v => v.x);
+  const same = (a, b) => inner(a).every(x => !b.segs.some(q => x > q.x0 + a.sp && x < q.x1 - a.sp) || bl(b, x));
   const systems = [];
   for (const s of staves) {
-    const p = systems[systems.length - 1], q = p && p.staves[p.staves.length - 1];
-    const joined = q && ver.some(v => Math.abs(v.x - s.x0) < s.sp * 2 && v.y0 <= q.bot + s.sp * 0.5 && v.y1 >= s.top - s.sp * 0.5);
-    if (joined) p.staves.push(s); else systems.push({ staves: [s] });
+    const p = systems[systems.length - 1], q = p && p.staves[p.staves.length - 1], lx = p ? Math.min(s.x0, ...p.staves.map(z => z.x0)) : 0;
+    const joined = q && ver.some(v => v.x < lx + s.sp * 2 && v.x > lx - s.sp * 5 && v.y0 <= q.bot + s.sp * 0.5 && v.y1 >= s.top - s.sp * 0.5);
+    if (joined || (q && p.staves.some(z => fits(s, z) || fits(z, s)) && p.staves.every(z => same(s, z) && same(z, s)))) p.staves.push(s); else systems.push({ staves: [s] });
   }
   const inStaff = (s, y) => y > s.top - s.sp * 7 && y < s.bot + s.sp * 7;
-  const near = (y, x) => { let b = null, bd = 1e9; for (const s of staves) { if (x < s.x0 - 5 || x > s.x1 + 5 || !inStaff(s, y)) continue; const d = y < s.top ? s.top - y : y > s.bot ? y - s.bot : 0; if (d < bd) { bd = d; b = s; } } return b; };
+  const near = (y, x) => { let b = null, bd = 1e9; for (const s of staves) { if (!s.segs.some(q => x >= q.x0 - 5 && x <= q.x1 + 5) || !inStaff(s, y)) continue; const d = y < s.top ? s.top - y : y > s.bot ? y - s.bot : 0; if (d < bd) { bd = d; b = s; } } return b; };
   const em = heads.map(h => h.em).sort((a, b) => a - b)[Math.floor(heads.length / 2)] || 0;
   for (const s of staves) { s.heads = []; s.clefs = []; s.rests = []; s.signs = []; }
   for (const g of signs) { const s = near(g.y, g.x); if (s) s.signs.push(g); }
@@ -4175,14 +4207,18 @@ async function pdfGeom(page){
     s.heads.push({ x: h.x, y: h.y, w: h.w || s.sp * 1.2, pos: pos(s, h.y), off: c ? c.off : null });
   }
   for (const y of systems) {
-    const a = y.staves[0], z = y.staves[y.staves.length - 1], sp = a.sp; y.top = a.top; y.bot = z.bot; y.sp = sp;
-    // Taktstreck: finns på samma ställe i alla systemets notrader
-    const on = s => ver.filter(v => v.y0 < s.top + s.sp * 0.4 && v.y1 > s.bot - s.sp * 0.4 && (y.staves.length > 1 || !s.heads.some(h => (Math.abs(v.x - h.x) < s.sp * 0.3 || Math.abs(v.x - h.x - h.w) < s.sp * 0.3) && (Math.abs(v.y0 - h.y) < s.sp * 0.6 || Math.abs(v.y1 - h.y) < s.sp * 0.6)))).map(v => v.x);
-    let xs = on(a).filter(x => y.staves.slice(1).every(s => on(s).some(q => Math.abs(q - x) < sp * 0.4))).sort((p, q) => p - q);
+    const a = y.staves[0], z = y.staves[y.staves.length - 1], sp = a.sp; y.top = a.top; y.bot = z.bot; y.sp = sp; y.x0 = Math.min(...y.staves.map(s => s.x0)); y.x1 = Math.max(...y.staves.map(s => s.x1));
+    // Taktstreck: finns på samma ställe i alla notrader som är ritade där
+    const stem = (s, v) => s.heads.some(h => (Math.abs(v.x - h.x) < s.sp * 0.3 || Math.abs(v.x - h.x - h.w) < s.sp * 0.3) && (Math.abs(v.y0 - h.y) < s.sp * 0.6 || Math.abs(v.y1 - h.y) < s.sp * 0.6));
+    const on = y.staves.map(s => ver.filter(v => v.y0 < s.top + s.sp * 0.4 && v.y1 > s.bot - s.sp * 0.4 && s.segs.some(q => v.x > q.x0 - s.sp * 0.4 && v.x < q.x1 + s.sp * 0.4)));
+    const xs = [...new Set(on.flat().map(v => v.x))].sort((p, q) => p - q).filter(x => {
+      let n = 0; for (let i = 0; i < on.length; i++) { const v = on[i].find(q => Math.abs(q.x - x) < sp * 0.4), s = y.staves[i]; if (v) { if (!stem(s, v)) n++; } else if (s.segs.some(q => x > q.x0 + sp * 0.5 && x < q.x1 - sp * 0.5)) return false; }
+      return n > 0;
+    });
     const cl = []; for (const x of xs) { const c = cl[cl.length - 1]; if (c && x - c.b < sp * 1.6) c.b = x; else cl.push({ a: x, b: x }); }
-    let bars = []; let from = a.x0;
-    for (const c of cl) { if (c.b - a.x0 < sp * 2) { from = c.b; continue; } bars.push({ x0: from, x1: c.a }); from = c.b; }
-    if (a.x1 - from > sp * 4) bars.push({ x0: from, x1: a.x1 });
+    let bars = []; let from = y.x0;
+    for (const c of cl) { if (c.b - y.x0 < sp * 2) { from = c.b; continue; } bars.push({ x0: from, x1: c.a }); from = c.b; }
+    if (y.x1 - from > sp * 4) bars.push({ x0: from, x1: y.x1 });
     // Bitar utan toner och pauser (t.ex. bara klav och repristecken) hör till nästa takt
     const has = b => y.staves.some(s => s.heads.some(h => h.x >= b.x0 - 1 && h.x < b.x1) || s.rests.some(r => r.x >= b.x0 - 1 && r.x < b.x1));
     const out = []; let carry = null;
@@ -4199,13 +4235,29 @@ async function pdfGeom(page){
 const pvBag = l => { const m = new Map(); for (const d of l) m.set(d, (m.get(d) || 0) + 1); return m; };
 function pvDice(a, b){ let n = 0, na = 0, nb = 0; for (const c of a.values()) na += c; for (const c of b.values()) nb += c; for (const [k, c] of a) n += Math.min(c, b.get(k) || 0); return { n, na, nb }; }
 // Para ihop: pages = [pdfGeom …], sc = buildScore. Svar: { notes: id → ruta, bars: takt-id → ruta, share, staves }
-function alignPdf(pages, sc){
+// Avklippta notrader saknar ofta klav: då provas de vanliga (G, G oktav ner/upp, F, F oktav, C)
+const PV_OFFS = [0, -7, -12, 7, -6, -19];
+const pvShift = (bag, o) => o ? new Map([...bag].map(([d, c]) => [d + o, c])) : bag;
+// Gömda notrader i MusicXML-filen (t.ex. bandnoter eller originalstämmor) plockas bort ur jämförelsen
+// när allt i pdf:en går att förklara utan dem.
+function alignBest(pages, sc){
+  let best = alignPdf(pages, sc, new Set()); if (!best) return null;
+  const nm = n => (sc.voices.find(v => sc.evs.some(e => e.nf.s.n === n && e.v.includes(v))) || {}).name || '';
+  const list = [...sc.flag].sort((a, b) => sc.hidden.has(b) - sc.hidden.has(a) || OV_FAMILJ.test(nm(a)) - OV_FAMILJ.test(nm(b)));
+  // Säkert gömda rader används inte alls, om resten räcker för att känna igen noten. Annars kunde en gömd
+  // dubblett dölja att en synlig stämma är ändrad.
+  let skip = new Set();
+  if (sc.hidden.size) { const m = alignPdf(pages, sc, sc.hidden); if (m && m.found >= best.found * 0.85) { skip = new Set(sc.hidden); best = m; } }
+  for (const n of list) { if (skip.has(n)) continue; const m = alignPdf(pages, sc, new Set([...skip, n])); if (m && m.found >= best.found * 0.995) { skip.add(n); best = m; } }
+  best.skip = skip; return best;
+}
+function alignPdf(pages, sc, skip){
   const P = [];
-  pages.forEach((g, pi) => g.systems.forEach(y => y.bars.forEach(b => P.push({ page: pi + 1, g, y, b, st: y.staves.map(s => { const h = s.heads.filter(q => q.x >= b.x0 - 1 && q.x < b.x1).sort((q, r) => q.x - r.x); return { h, bag: pvBag(h.map(q => q.pos + (q.off == null ? 30 : q.off))) }; }) }))));
+  pages.forEach((g, pi) => g.systems.forEach(y => y.bars.forEach(b => P.push({ page: pi + 1, g, y, b, st: y.staves.map(s => { const h = s.heads.filter(q => q.x >= b.x0 - 1 && q.x < b.x1).sort((q, r) => q.x - r.x); return { h, free: h.length > 0 && h.every(q => q.off == null), bag: pvBag(h.map(q => q.pos + (q.off == null ? 30 : q.off))) }; }) }))));
   const seg = new Map(); for (const e of sc.evs) for (const s of e.segs) if (!seg.has(s.id)) seg.set(s.id, s.t);
-  const names = [...new Set([...sc.info.values()].map(f => f.s.n))].sort((a, b) => a - b), X = [], xi = new Map();
+  const names = [...new Set([...sc.info.values()].map(f => f.s.n))].filter(n => !skip.has(n)).sort((a, b) => a - b), X = [], xi = new Map();
   for (const m of [...sc.measures.values()].sort((a, b) => a.i - b.i)) { xi.set(m.id, X.length); X.push({ m, st: names.map(() => ({ h: [], bag: null })) }); }
-  for (const [id, f] of sc.info) { if (f.grace || !seg.has(id)) continue; const x = X[xi.get(f.mid)]; if (x) x.st[names.indexOf(f.s.n)].h.push({ id, t: seg.get(id), dia: f.dia }); }
+  for (const [id, f] of sc.info) { if (f.grace || !seg.has(id)) continue; const x = X[xi.get(f.mid)]; if (x && !skip.has(f.s.n)) x.st[names.indexOf(f.s.n)].h.push({ id, t: seg.get(id), dia: f.dia }); }
   for (const x of X) for (const s of x.st) s.bag = pvBag([...new Set(s.h.map(q => q.t + '|' + q.dia))].map(k => +k.split('|')[1]));
   if (!P.length || !X.length) return null;
   // Likhet mellan en pdf-takt och en MusicXML-takt: bästa placering av notraderna i ordning
@@ -4213,7 +4265,7 @@ function alignPdf(pages, sc){
     const k = p.st.length, n = names.length; let row = new Float64Array(n + 1), tot = 0;
     for (const s of p.st) tot += s.h.length;
     if (!tot) return x.st.some(s => s.bag.size) ? (x.st.filter(s => !s.bag.size).length >= k ? 0.25 : 0) : 0.4;
-    for (let i = 1; i <= k; i++) { const nx = new Float64Array(n + 1); for (let j = 1; j <= n; j++) { const d = pvDice(p.st[i - 1].bag, x.st[j - 1].bag); nx[j] = Math.max(nx[j - 1], row[j], row[j - 1] + d.n - 0.35 * (d.nb - d.n)); } row = nx; }
+    for (let i = 1; i <= k; i++) { const nx = new Float64Array(n + 1); for (let j = 1; j <= n; j++) { const q = p.st[i - 1]; let v = -9; for (const o of q.free ? PV_OFFS : [0]) { const d = pvDice(pvShift(q.bag, o), x.st[j - 1].bag); v = Math.max(v, d.n - 0.35 * (d.nb - d.n) - (o ? 0.05 : 0)); } nx[j] = Math.max(nx[j - 1], row[j], row[j - 1] + v); } row = nx; }
     return Math.max(0, row[n] / tot);
   };
   const A = P.length, B = X.length, W = B + 1, best = new Float64Array((A + 1) * W), how = new Uint8Array((A + 1) * W);
@@ -4227,23 +4279,29 @@ function alignPdf(pages, sc){
   const pairs = []; for (let i = A, j = B; i || j;) { const h = how[i * W + j]; if (h === 1) { pairs.push([P[--i], X[--j]]); } else if (h === 2) i--; else j--; } pairs.reverse();
   // Vilken notrad är vilken: avgörs per system, för alla takter i systemet tillsammans
   const t0 = new Map(); for (const b of sc.bars) if (!t0.has(b.m.id)) t0.set(b.m.id, b.t);
-  const notes = new Map(), bars = new Map(), staves = new Set(), bySys = new Map(); let ok = 0, all = 0;
+  const notes = new Map(), bars = new Map(), staves = new Set(), bySys = new Map(), diffs = []; let ok = 0, all = 0;
   for (const q of pairs) { if (!bySys.has(q[0].y)) bySys.set(q[0].y, []); bySys.get(q[0].y).push(q); }
   for (const [y, list] of bySys) {
     const k = y.staves.length, n = names.length, sc_ = [];
     for (let i = 0; i < k; i++) { sc_.push([]); for (let j = 0; j < n; j++) {
-      let bv = -1, bo = 0;
-      for (const o of [0, 7, -7]) { let v = 0; for (const [p, x] of list) { const a = o ? new Map([...p.st[i].bag].map(([d, c]) => [d + o, c])) : p.st[i].bag, d = pvDice(a, x.st[j].bag); v += d.n - 0.35 * (d.nb - d.n) + (!d.na && !d.nb ? 0.1 : 0); } if (v > bv + (o ? 0.5 : 0)) { bv = v; bo = o; } }
-      sc_[i].push({ v: bv, o: bo });
+      let v = 0; const os = list.map(() => 0);
+      // Oktaven gäller hela raden; takter utan klav får sin egen förskjutning
+      let bo = 0, bv = -1; for (const o of [0, 7, -7]) { let w = 0; for (const [p, x] of list) if (!p.st[i].free) { const d = pvDice(pvShift(p.st[i].bag, o), x.st[j].bag); w += d.n - 0.35 * (d.nb - d.n) + (!d.na && !d.nb ? 0.1 : 0); } if (w > bv + (o ? 0.5 : 0)) { bv = w; bo = o; } }
+      v = Math.max(0, bv);
+      const fr = list.map((q, z) => z).filter(z => list[z][0].st[i].free);
+      if (fr.length) { let fo = 0, fv = -1; for (const o of PV_OFFS) { let w = 0; for (const z of fr) { const d = pvDice(pvShift(list[z][0].st[i].bag, o), list[z][1].st[j].bag); w += d.n - 0.35 * (d.nb - d.n); } if (w > fv + (o ? 0.1 : 0)) { fv = w; fo = o; } } v += Math.max(0, fv); for (const z of fr) os[z] = fo; }
+      list.forEach((q, z) => { if (!q[0].st[i].free) os[z] = bo; }); bv = v;
+      sc_[i].push({ v: bv, o: os });
     } }
     const D = Array.from({ length: k + 1 }, () => new Float64Array(n + 1));
     for (let i = 1; i <= k; i++) for (let j = 1; j <= n; j++) D[i][j] = Math.max(D[i][j - 1], D[i - 1][j], D[i - 1][j - 1] + Math.max(0, sc_[i - 1][j - 1].v) + 0.01);
     const pick = []; for (let i = k, j = n; i && j;) { if (D[i][j] === D[i][j - 1]) j--; else if (D[i][j] === D[i - 1][j]) i--; else { pick.push([--i, --j]); } }
-    for (const [p, x] of list) {
-      const g = p.g, box = { page: p.page, x: p.b.x0 / g.w, w: (p.b.x1 - p.b.x0) / g.w, y: y.top / g.h, h: (y.bot - y.top) / g.h, sp: y.sp / g.h, cx: p.b.cx / g.w, on: [] };
+    for (const [li, [p, x]] of list.entries()) {
+      const g = p.g, det = []; let extra = 0;
+      const box = { page: p.page, x: p.b.x0 / g.w, w: (p.b.x1 - p.b.x0) / g.w, y: y.top / g.h, h: (y.bot - y.top) / g.h, sp: y.sp / g.h, cx: p.b.cx / g.w, on: [] };
       let hit = 0, want = 0;
       for (const [i, j] of pick) {
-        const hs = p.st[i].h.map(q => ({ ...q, dia: q.pos + (q.off == null ? 30 : q.off) + sc_[i][j].o })), xs = x.st[j].h; if (hs.length || xs.length) staves.add(names[j]);
+        const hs = p.st[i].h.map(q => ({ ...q, dia: q.pos + (q.off == null ? 30 : q.off) + sc_[i][j].o[li] })), xs = x.st[j].h, h0 = hit; if (hs.length || xs.length) staves.add(names[j]);
         want += xs.length;
         const put = (q, h) => { notes.set(q.id, { page: p.page, x: h.x / g.w, y: h.y / g.h, w: h.w / g.w, h: y.sp / g.h }); h.used = true; q.x = h.x; hit++; box.on.push([q.t - t0.get(x.m.id), h.x / g.w]); };
         const left = [];
@@ -4255,14 +4313,29 @@ function alignPdf(pages, sc){
         const known = xs.filter(q => q.x != null).sort((a, b) => a.t - b.t), T0 = Math.min(...xs.map(q => q.t)), T1 = Math.max(...xs.map(q => q.t)) + 1;
         const at = t => { let a = null, b = null; for (const q of known) { if (q.t <= t) a = q; if (q.t >= t && !b) b = q; } if (a && b) return a.t === b.t ? a.x : a.x + (b.x - a.x) * (t - a.t) / (b.t - a.t); const xa = p.b.x0 + y.sp * 2, xb = p.b.x1; return xa + (xb - xa) * (t - T0) / (T1 - T0 || 1); };
         for (const d of left) for (const q of xs.filter(z => z.dia === d)) { const h = hs.filter(z => z.dia === d).sort((a, b) => Math.abs(a.x - at(q.t)) - Math.abs(b.x - at(q.t)))[0]; if (h && Math.abs(h.x - at(q.t)) < y.sp * 9) put(q, h); }
+        // Samma ton ritad två gånger bredvid varandra (två stämmor i unison) är ingen skillnad
+        det.push({ n: names[j], xs: xs.filter(q => !notes.has(q.id)), hs: hs.filter(z => !z.used && !hs.some(w => w.used && w.dia === z.dia && Math.abs(w.x - z.x) < y.sp * 2.6)), put });
         for (const q of xs) delete q.x;
       }
+      // Toner som är ritade på en annan notrad i samma instrument (t.ex. pianots högerhand i nedre systemet)
+      for (const a of det) for (const q of [...a.xs].sort((c, d) => c.t - d.t)) for (const b of det) { if (a === b || !a.xs.includes(q)) continue; const z = b.hs.filter(w => w.dia === q.dia).sort((c, d) => c.x - d.x)[0]; if (z) { a.put(q, z); a.xs = a.xs.filter(w => w !== q); b.hs = b.hs.filter(w => w !== z); } }
+      const left_ = det.splice(0);
+      for (const { n, xs, hs } of left_) {
+        const lost = xs.length, over = hs; extra += over.length;
+        if (lost || over.length) det.push({ n, lost, over: over.map(z => ({ page: p.page, x: z.x / g.w, y: z.y / g.h, w: z.w / g.w, h: y.sp / g.h })) });
+      }
+      if (det.length) diffs.push({ mid: x.m.id, m: x.m.n, box, det });
       ok += hit; all += want; box.ok = !want || hit / want > 0.6;
       if (want && hit / want < 0.25) continue; // takten är en annan i pdf:en – visa inget fel
       bars.set(x.m.id, box);
     }
   }
-  return { notes, bars, share: all ? ok / all : 0, staves, miss: X.filter(x => !bars.has(x.m.id) || !bars.get(x.m.id).ok).map(x => x.m.n) };
+  // Takter som bara finns i den ena filen
+  const pp = new Set(pairs.map(q => q[0])), px = new Set(pairs.map(q => q[1]));
+  for (const x of X) if (!px.has(x)) diffs.push({ mid: x.m.id, m: x.m.n, box: null, det: [], only: 'xml' });
+  P.forEach((p, i) => { if (pp.has(p)) return; let k = i; while (k >= 0 && !pp.has(P[k])) k--; const q = pairs.find(z => z[0] === P[k]); diffs.push({ m: q ? q[1].m.n : '0', box: { page: p.page, x: p.b.x0 / p.g.w, w: (p.b.x1 - p.b.x0) / p.g.w, y: p.y.top / p.g.h, h: (p.y.bot - p.y.top) / p.g.h, sp: p.y.sp / p.g.h }, det: [], only: 'pdf' }); });
+  const nr = z => z.mid ? (sc.measures.get(z.mid) || {}).i : 1e6 + z.box.page; diffs.sort((a, b) => nr(a) - nr(b));
+  return { notes, bars, diffs, found: ok, share: all ? 2 * ok / (all + P.reduce((a, p) => a + p.st.reduce((b, s) => b + s.h.length, 0), 0)) : 0, staves, miss: X.filter(x => !bars.has(x.m.id) || !bars.get(x.m.id).ok).map(x => x.m.n) };
 }
 
 const hl = $('#hlLayer');
@@ -4277,19 +4350,19 @@ async function pvOpen(id){
     await sleep(30); if (tok !== O.tok) return;
     tk.setOptions({ breaks: 'auto', pageWidth: 2100, scale: 40 }); const sc = buildScore(tk, xml);
     const pages = []; for (let p = 1; p <= doc.numPages; p++) { pages.push(await pdfGeom(await doc.getPage(p))); if (tok !== O.tok) return; }
-    const map = alignPdf(pages, sc);
-    if (!map || map.share < 0.5) { pvClose(); await openOva(id); toastLibOv(pages.some(p => p.systems.some(y => y.staves.some(s => s.heads.length))) ? 'Pdf:en och MusicXML-filen är för olika – visar noterna från MusicXML i stället' : 'Pdf:en går inte att läsa av – visar noterna från MusicXML i stället'); return; }
+    const map = alignBest(pages, sc);
+    if (!map || map.share < 0.6) { pvClose(); await openOva(id); toastLibOv(pages.some(p => p.systems.some(y => y.staves.some(s => s.heads.length))) ? 'Pdf:en och MusicXML-filen är för olika – visar noterna från MusicXML i stället' : 'Pdf:en går inte att läsa av – visar noterna från MusicXML i stället'); return; }
     // Dolda notrader i MuseScore som inte heller syns i pdf:en räknas som band
-    for (const v of sc.voices) { const st = [...new Set(sc.evs.filter(e => e.v.includes(v)).map(e => e.nf.s.n))]; if (st.length && st.every(x => sc.hidden.has(x) && !map.staves.has(x))) v.komp = true; }
+    for (const v of sc.voices) { const st = [...new Set(sc.evs.filter(e => e.v.includes(v)).map(e => e.nf.s.n))]; if (st.length && st.every(x => map.skip.has(x))) { v.komp = true; v.dold = true; } else if (v.dold && st.some(x => map.staves.has(x))) v.komp = v.dold = false; }
     O.sc = sc; O.map = map; pvVoice();
     $('#pv').classList.remove('wait'); ovNow('–'); ovUi(); pvDraw();
-    const k = map.miss.length; if (k) toast(k > 6 ? `${k} takter skiljer sig mellan pdf:en och MusicXML-filen` : `Takt ${map.miss.join(', ')} skiljer sig mellan pdf:en och MusicXML-filen`);
+    const k = map.diffs.length; if (k) toast(k === 1 ? `Takt ${map.diffs[0].m} skiljer sig – tryck på ⚠ för att se vad` : `${k} takter skiljer sig – tryck på ⚠ för att se vad`);
     if (PIANO_OK && tonSet().ljud === 'piano') { const c = audioCtx(); if (c) pianoLoad(c, sc.evs.map(e => e.midi)).catch(() => {}); }
   } catch (e) { if (tok === O.tok) { console.warn('Spela i pdf', e); pvClose(); toast(e && e.message || 'Noterna kunde inte spelas.'); } }
 }
 function pvClose(){
   if (!O.pv) return; ovStop(); O.tok++; O.pv = false; O.mode = 'ova'; O.sc = null; O.map = null; O.lit = new Set(); O.loop = null; O.pick = null;
-  $('#pv').hidden = true; hl.replaceChildren(); pvFit();
+  $('#pv').hidden = true; $('#pvDiff').hidden = true; O.diff = null; hl.replaceChildren(); pvFit();
 }
 // Notsidan får plats ovanför spelraden
 function pvFit(){
@@ -4302,6 +4375,7 @@ function pvDraw(){
   const r = O.loop || (O.pick && O.pick.a != null ? { a: O.pick.a, b: O.pick.a } : null);
   if (r) for (const id of new Set(O.sc.bars.slice(r.a, r.b + 1).map(b => b.m.id))) { const b = O.map.bars.get(id); if (b && b.page === V.page) h += `<i class="lp" style="left:${pc(b.x)};top:${pc(b.y - b.sp * 2)};width:${pc(b.w)};height:${pc(b.h + b.sp * 4)}"></i>`; }
   if (O.cur && O.cur.page === V.page) h += `<i class="${O.cur.w ? 'bar' : 'cur'}" style="left:${pc(O.cur.x)};top:${pc(O.cur.y)};${O.cur.w ? `width:${pc(O.cur.w)};` : ''}height:${pc(O.cur.h)}"></i>`;
+  const D = O.diff; if (D && D.box && D.box.page === V.page) { h += `<i class="df" style="left:${pc(D.box.x)};top:${pc(D.box.y - D.box.sp * 2)};width:${pc(D.box.w)};height:${pc(D.box.h + D.box.sp * 4)}"></i>`; for (const o of D.det.flatMap(z => z.over)) h += `<b class="df" style="left:${pc(o.x - o.w * 0.35)};top:${pc(o.y - o.h)};width:${pc(o.w * 1.7)};height:${pc(o.h * 2)}"></b>`; }
   const mine = O.voice ? O.mineIds : null;
   for (const id of O.lit) { const b = O.map.notes.get(id); if (b && b.page === V.page) h += `<b class="${mine && !mine.has(id) ? 'dim' : ''}" style="left:${pc(b.x - b.w * 0.25)};top:${pc(b.y - b.h * 0.8)};width:${pc(b.w * 1.5)};height:${pc(b.h * 1.6)}"></b>`; }
   hl.innerHTML = h;
@@ -4344,9 +4418,33 @@ function pvTap(e){
   if (!best) return false;
   ovTapNote(best); return true;
 }
+// Vad skiljer pdf:en från MusicXML-filen? En rad per takt, tryck för att gå dit.
+function pvDiffTxt(d){
+  if (d.only === 'xml') return 'finns bara i MusicXML-filen';
+  if (d.only === 'pdf') return 'en takt efter den finns bara i pdf:en';
+  const nm = n => (O.sc.voices.find(v => O.sc.evs.some(e => e.nf.s.n === n && e.v.includes(v))) || {}).name || 'en stämma', t = k => k + (k === 1 ? ' ton' : ' toner');
+  return d.det.map(z => `${nm(z.n)}: ${z.lost && z.over.length ? `${t(Math.max(z.lost, z.over.length))} är annorlunda` : z.lost ? `${t(z.lost)} finns bara i MusicXML-filen` : `${t(z.over.length)} finns bara i pdf:en`}`).join(' · ');
+}
+function pvDiffUi(){
+  const el = $('#pvDiff'), l = O.map ? O.map.diffs : [];
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${l.length === 1 ? 'En takt' : l.length + ' takter'} skiljer sig</b><button class="tb" id="pvDiffX" aria-label="Stäng listan">✕</button></div>
+    <p class="thint">Ljudet kommer från MusicXML-filen. Tryck på en rad för att se takten. Röda ringar = toner som bara finns i pdf:en.</p>
+    <div class="dl">${l.map((d, i) => `<button data-df="${i}" aria-current="${O.diff === d}"><b>Takt ${esc(d.m)}</b> <span>${esc(pvDiffTxt(d))}</span></button>`).join('')}</div>`;
+  $('#pvDiffX').onclick = () => { el.hidden = true; O.diff = null; pvDraw(); };
+  el.querySelectorAll('[data-df]').forEach(b => b.onclick = () => {
+    const d = l[+b.dataset.df]; O.diff = d; el.querySelectorAll('[data-df]').forEach(z => z.setAttribute('aria-current', z === b));
+    if (O.playing) ovStop(); ovLight(new Set());
+    const i = d.mid ? O.sc.bars.findIndex(z => z.m.id === d.mid) : -1; if (i >= 0) ovPlace(O.sc.bars[i].t);
+    if (d.box && d.box.page !== V.page) { V.page = d.box.page; V.startAt = 0; showPage({ quiet: true }).then(() => pvScroll(d.box)); } else if (d.box) pvScroll(d.box);
+    pvDraw();
+  });
+}
+$('#pvWarn').onclick = () => { const el = $('#pvDiff'); el.hidden = !el.hidden; if (el.hidden) { O.diff = null; pvDraw(); } else pvDiffUi(); };
+const ovOpts = () => { const o = v => `<option value="${v.i}"${v === O.voice ? ' selected' : ''}>${esc(v.name)}</option>`, vs = O.sc ? O.sc.voices : [], d = vs.filter(v => v.dold); return `<option value="">Alla stämmor</option>` + vs.filter(v => !v.dold).map(o).join('') + (d.length ? `<optgroup label="Dolda i noten">${d.map(o).join('')}</optgroup>` : ''); };
 function pvUi(){
   const set = ovSet(), sc = O.sc, pl = $('#pvPlay'); pl.textContent = O.playing ? '❚❚' : '▶'; pl.classList.toggle('on', O.playing); pl.setAttribute('aria-label', O.playing ? 'Pausa' : 'Spela');
-  $('#pvVoice').innerHTML = `<option value="">Alla stämmor</option>` + (sc ? sc.voices.map((v, i) => `<option value="${i}"${v === O.voice ? ' selected' : ''}>${esc(v.name)}</option>`).join('') : '');
+  $('#pvVoice').innerHTML = ovOpts();
+  const nd = O.map ? O.map.diffs.length : 0; $('#pvWarn').hidden = !nd; $('#pvWarn').textContent = '⚠ ' + nd;
   $('#pvMix').value = set.mix; $('#pvMix').hidden = !O.voice;
   $('#pvRate').value = set.rate; $('#pvRateTxt').textContent = set.rate + ' %';
   $('#pvKlick').setAttribute('aria-pressed', !!set.klick); $('#pvInr').setAttribute('aria-pressed', !!set.inr);
