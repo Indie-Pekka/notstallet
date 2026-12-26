@@ -3747,7 +3747,9 @@ const O = { mode: 'ova', pv: false, map: null, cur: null, open: false, id: null,
 function ovSet(){ return Object.assign({ voice: '', mix: 'stark', only: false, rate: 100, klick: false, inr: false, size: window.innerWidth < 640 ? 0.85 : 1 }, S.settings.ova || {}); }
 function ovSave(p){ S.settings.ova = { ...(S.settings.ova || {}), ...p }; IDB.put('kv', 'settings', S.settings); }
 // Bandet/pianot hörs bara när man har slagit på det (eller valt det som stämma, eller när filen inte har något annat)
-const ovHear = e => ovSet().band || !e.v.length || !e.v.every(v => v.komp) || (O.voice && e.v.includes(O.voice)) || O.sc.voices.every(v => v.komp);
+// Knappen Band är gömd tills vidare (Hugo 26 dec 2026) – sätt true för att visa den igen
+const BAND_ON = false;
+const ovHear = e => (BAND_ON && ovSet().band) || !e.v.length || !e.v.every(v => v.komp) || (O.voice && e.v.includes(O.voice)) || O.sc.voices.every(v => v.komp);
 const ovEvs = () => O.voice ? O.sc.evs.filter(e => e.v.includes(O.voice)) : O.sc.evs.filter(ovHear);
 const ovNow = t => { $('#ovNow').textContent = t; $('#pvNow').textContent = t; };
 const ovName = e => { const nf = e.nf, sp = nf.letter + nf.acc, w = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[nf.letter] + ({ '#': 1, '##': 2, b: -1, bb: -2 }[nf.acc] || 0); return (((w % 12) + 12) % 12) === e.midi % 12 ? sp + Math.floor((e.midi - w) / 12 - 1) : tonName(e.midi); };
@@ -3992,7 +3994,7 @@ function ovUi(){
   $('#ovRate').value = set.rate; $('#ovRateTxt').textContent = set.rate + ' %';
   $('#ovKlick').setAttribute('aria-pressed', !!set.klick); $('#ovInr').setAttribute('aria-pressed', !!set.inr);
   ovLoopTxt($('#ovLoop'));
-  $('#ovBand').hidden = !(sc && sc.voices.some(v => v.komp) && sc.voices.some(v => !v.komp)); $('#ovBand').setAttribute('aria-pressed', !!set.band);
+  $('#ovBand').hidden = !(BAND_ON && sc && sc.voices.some(v => v.komp) && sc.voices.some(v => !v.komp)); $('#ovBand').setAttribute('aria-pressed', !!set.band);
   $('#ovLjud').value = tonSet().ljud; $('#ovLjudLab').hidden = !PIANO_OK;
 }
 function ovLoopTxt(lb){
@@ -4345,7 +4347,7 @@ function pvUi(){
   $('#pvMix').value = set.mix; $('#pvMix').hidden = !O.voice;
   $('#pvRate').value = set.rate; $('#pvRateTxt').textContent = set.rate + ' %';
   $('#pvKlick').setAttribute('aria-pressed', !!set.klick); $('#pvInr').setAttribute('aria-pressed', !!set.inr);
-  $('#pvBand').hidden = !(sc && sc.voices.some(v => v.komp) && sc.voices.some(v => !v.komp)); $('#pvBand').setAttribute('aria-pressed', !!set.band);
+  $('#pvBand').hidden = !(BAND_ON && sc && sc.voices.some(v => v.komp) && sc.voices.some(v => !v.komp)); $('#pvBand').setAttribute('aria-pressed', !!set.band);
   ovLoopTxt($('#pvLoop')); $('#pvLjud').value = tonSet().ljud; $('#pvMoreRow').hidden = !set.more; $('#pvGear').setAttribute('aria-pressed', !!set.more);
   pvFit();
 }
