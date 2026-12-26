@@ -5,7 +5,7 @@ Allt sparas lokalt på iPaden. Appen fungerar helt offline när den väl är ins
 
 **Installera:** öppna https://indie-pekka.github.io/notstallet/ i Safari på iPaden → dela-knappen → *Lägg till på hemskärmen*.
 
-Version 2026.12.26b. Byggd av samma källkod som Claude-artefakten "Notstället". pdf.js (Apache 2.0) ingår, se LICENSE-pdfjs.txt.
+Version 2026.12.26c. Byggd av samma källkod som Claude-artefakten "Notstället". pdf.js (Apache 2.0) ingår, se LICENSE-pdfjs.txt.
 
 Öva (spelbara noter ur MusicXML) ritar noterna med *Verovio* 6.5.0 från RISM Digital, licens LGPL-3.0 (https://github.com/rism-digital/verovio). Filen `verovio/verovio-toolkit-wasm.js` är oförändrad från npm-paketet `verovio`, delas av båda lägena och kan bytas ut mot en annan version.
 

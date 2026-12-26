@@ -3819,8 +3819,11 @@ function ovDraw(reload){
   for (const s of O.sys) for (const el of s.el.querySelectorAll('g.measure')) {
     const st = [...el.querySelectorAll(':scope > g.staff')].map(x => [...x.children].filter(c => c.localName === 'path').map(c => c.getBoundingClientRect())).flat();
     const r = st.length ? { left: Math.min(...st.map(a => a.left)), right: Math.max(...st.map(a => a.right)), top: Math.min(...st.map(a => a.top)), bottom: Math.max(...st.map(a => a.bottom)) } : el.getBoundingClientRect();
-    O.barBox.set(el.id, { x: r.left - o.left, y: r.top - o.top, w: r.right - r.left, h: r.bottom - r.top, sys: s });
+    const sg = [...el.querySelectorAll('g.clef, g.keySig, g.meterSig')].map(z => z.getBoundingClientRect()).filter(z => z.width).map(z => z.right - o.left);
+    O.barBox.set(el.id, { on: [], cx: Math.max(r.left - o.left + 8, ...sg.map(z => z + 8)), x: r.left - o.left, y: r.top - o.top, w: r.right - r.left, h: r.bottom - r.top, sys: s });
   }
+  const t0 = new Map(); for (const b of sc.bars) if (!t0.has(b.m.id)) t0.set(b.m.id, b.t);
+  const seen = new Set(); for (const e of sc.evs) for (const s of e.segs) { if (seen.has(s.id)) continue; seen.add(s.id); const b = O.noteBox.get(s.id), f = sc.info.get(s.id), m = f && O.barBox.get(f.mid); if (b && m) m.on.push([s.t - t0.get(f.mid), b.x]); }
   ovMarks(); ovPlace(O.pos, false);
 }
 function ovMarks(){
@@ -3838,14 +3841,24 @@ function ovLight(ids){
   for (const id of ids) if (!O.lit.has(id)) { const el = document.getElementById(id); if (el) el.classList.add('on'); }
   O.lit = ids;
 }
-// Flytta markören till tiden t och rulla så att raden syns
+// Var i takten ett slag ligger: på tonerna som börjar då, annars jämnt fördelat mellan tonerna runt omkring
+function ovBeatX(bar, on, cx, end, t){
+  const a = new Map(); for (const [q, x] of on) a.set(Math.round(q), Math.min(x, a.get(Math.round(q)) ?? Infinity));
+  if (![...a.keys()].some(q => q < 3)) a.set(0, cx);
+  a.set(Math.round(bar.end - bar.t), end);
+  const l = [...a].sort((p, q) => p[0] - q[0]), z = t - bar.t;
+  for (let i = 1; i < l.length; i++) if (l[i][1] < l[i - 1][1]) l[i][1] = l[i - 1][1]; // aldrig bakåt
+  let i = l.findIndex(p => p[0] >= z - 2); if (i < 0) return end; if (i === 0 || Math.abs(l[i][0] - z) <= 2) return l[i][1];
+  const [q0, x0] = l[i - 1], [q1, x1] = l[i]; return x0 + (x1 - x0) * (z - q0) / (q1 - q0);
+}
+// Flytta markören till tiden t och rulla så att raden syns. Under uppspelning är t ett slag (i takt med klicket).
 function ovPlace(t, smooth = true){
   if (O.mode === 'pdf') { pvPlace(t); return; }
   O.pos = t; if (!O.sc) return;
   const bar = O.sc.bars[ovBarAt(t)], bb = bar && O.barBox.get(bar.m.id), cur = $('#ovCur');
   if (!bb) { cur.hidden = true; return; }
   const here = O.sc.evs.filter(e => e.segs.some(s => Math.abs(s.t - t) < 2)).flatMap(e => e.segs.filter(s => Math.abs(s.t - t) < 2)).map(s => O.noteBox.get(s.id)).filter(Boolean);
-  const x = here.length ? Math.min(...here.map(b => b.x)) - 4 : bb.x;
+  const x = O.playing ? ovBeatX(bar, bb.on, bb.cx, bb.x + bb.w, t) - 4 : here.length ? Math.min(...here.map(b => b.x)) - 4 : bb.x;
   cur.hidden = false; cur.style.transform = `translate(${x}px,${bb.y - 14}px)`; cur.style.height = (bb.h + 28) + 'px';
   $('#ovBar').textContent = bar.m.n === '0' ? 'Upptakt' : bar.m.n ? 'Takt ' + bar.m.n : '';
   const sc = $('#ovScroll'), top = $('#ovSvg').offsetTop + bb.y - 30, bot = $('#ovSvg').offsetTop + bb.y + bb.h + 40;
@@ -3904,7 +3917,7 @@ async function ovPlay(){
   }
   P0.ei = O.sc.evs.findIndex(e => e.t >= from - 1); if (P0.ei < 0) P0.ei = O.sc.evs.length;
   P0.bi = O.sc.beats.findIndex(x => x.t >= from - 1); if (P0.bi < 0) P0.bi = O.sc.beats.length;
-  O.q = []; O.lastCt = -1; O.lastP = performance.now(); ovLight(new Set()); O.sound = new Map();
+  O.q = []; O.bq = []; O.lastCt = -1; O.lastP = performance.now(); ovLight(new Set()); O.sound = new Map();
   clearInterval(O.timer); O.timer = setInterval(ovSched, 40); ovSched();
   cancelAnimationFrame(O.raf); O.raf = requestAnimationFrame(ovFrame);
 }
@@ -3929,7 +3942,7 @@ function ovSched(){
       if (t > now - 0.05) (p.piano ? pianoVoice : tonVoice)(p.ctx, mine ? O.me : O.rest, e.midi, Math.max(t, now), dur, p.piano ? 0.6 : 0.2);
       for (const s of e.segs) if (s.t < p.to - 1) O.q.push({ at: at(s.t), end: at(Math.min(s.off, p.to)), t: s.t, id: s.id, e });
     }
-    while (p.bi < bts.length && bts[p.bi].t < p.to - 1 && at(bts[p.bi].t) < lim) { const b = bts[p.bi++]; if (ovSet().klick && at(b.t) >= now) ovClick(p, at(b.t), b.hard); }
+    while (p.bi < bts.length && bts[p.bi].t < p.to - 1 && at(bts[p.bi].t) < lim) { const b = bts[p.bi++]; O.bq.push({ at: at(b.t), t: b.t }); if (ovSet().klick && at(b.t) >= now) ovClick(p, at(b.t), b.hard); }
     if (at(p.to) >= lim) return;
     if (!O.loop) { p.done = at(p.to); return; }
     // Upprepa: nästa varv börjar där det här slutar
@@ -3946,8 +3959,11 @@ function ovFrame(){
   const key = act.map(x => x.id).join();
   if (key !== O.key) {
     O.key = key; ovLight(new Set(act.map(x => x.id)));
-    if (act.length) { const t = act.reduce((a, x) => x.at > a.at ? x : a).t; ovPlace(t); ovNow(ovNowTxt(vis.map(x => x.e))); }
+    if (act.length) ovNow(ovNowTxt(vis.map(x => x.e)));
   }
+  // Markören går på slagen, i takt med klicket
+  let bt = null; while (O.bq.length && O.bq[0].at <= now) bt = O.bq.shift();
+  if (bt) ovPlace(bt.t);
   if (p.done && now >= p.done) { ovStop(); ovPlace(0); return; }
   O.raf = requestAnimationFrame(ovFrame);
 }
@@ -4059,7 +4075,7 @@ async function pdfGeom(page){
   const O_ = pdfjsLib.OPS, vp = page.getViewport({ scale: 1 }), ol = await page.getOperatorList();
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
   const pt = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
-  let m = vp.transform.slice(), tm = null, lm = null, size = 1, lead = 0, cs = 0; const st = [], heads = [], clefs = [], rests = [], hor = [], ver = [];
+  let m = vp.transform.slice(), tm = null, lm = null, size = 1, lead = 0, cs = 0; const st = [], heads = [], clefs = [], rests = [], signs = [], hor = [], ver = [];
   const line = (x0, y0, x1, y1) => {
     const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
     if (dy < 0.4 && dx > 5) hor.push({ y: (y0 + y1) / 2, x0: Math.min(x0, x1), x1: Math.max(x0, x1) });
@@ -4089,6 +4105,7 @@ async function pdfGeom(page){
           if (PV_HEADS[c]) heads.push({ x, y, w: Math.abs(x2 - x), em });
           else if (PV_CLEF[c] != null) clefs.push({ x, y, ref: PV_CLEF[c] });
           else if (c >= 0xE4E0 && c <= 0xE4FF) rests.push({ x, y });
+          if (PV_CLEF[c] != null || (c >= 0xE260 && c <= 0xE264) || (c >= 0xE080 && c <= 0xE09F)) signs.push({ x, y, x1: Math.max(x, x2) });
         }
         tm = mul(tm, [1, 0, 0, 1, w + cs, 0]);
       }
@@ -4141,7 +4158,8 @@ async function pdfGeom(page){
   const inStaff = (s, y) => y > s.top - s.sp * 7 && y < s.bot + s.sp * 7;
   const near = (y, x) => { let b = null, bd = 1e9; for (const s of staves) { if (x < s.x0 - 5 || x > s.x1 + 5 || !inStaff(s, y)) continue; const d = y < s.top ? s.top - y : y > s.bot ? y - s.bot : 0; if (d < bd) { bd = d; b = s; } } return b; };
   const em = heads.map(h => h.em).sort((a, b) => a - b)[Math.floor(heads.length / 2)] || 0;
-  for (const s of staves) { s.heads = []; s.clefs = []; s.rests = []; }
+  for (const s of staves) { s.heads = []; s.clefs = []; s.rests = []; s.signs = []; }
+  for (const g of signs) { const s = near(g.y, g.x); if (s) s.signs.push(g); }
   const pos = (s, y) => Math.round((s.bot - y) / s.sp * 2); // 0 = nedersta linjen
   for (const c of clefs) { const s = near(c.y, c.x); if (s) s.clefs.push({ x: c.x, off: c.ref - pos(s, c.y) }); }
   for (const r of rests) { const s = near(r.y, r.x); if (s) s.rests.push(r); }
@@ -4164,6 +4182,11 @@ async function pdfGeom(page){
     const has = b => y.staves.some(s => s.heads.some(h => h.x >= b.x0 - 1 && h.x < b.x1) || s.rests.some(r => r.x >= b.x0 - 1 && r.x < b.x1));
     const out = []; let carry = null;
     for (const b of bars) { const q = carry != null ? { ...b, x0: carry } : b; if (!has(q)) { carry = q.x0; continue; } carry = null; out.push(q); }
+    // Var första slaget hamnar när takten börjar med paus: efter klav, förtecken och taktart
+    for (const b of out) {
+      b.cx = b.x0 + sp * 1.5;
+      for (const s of y.staves) { const f = Math.min(b.x1, ...s.heads.filter(h => h.x >= b.x0 - 1 && h.x < b.x1).map(h => h.x), ...s.rests.filter(q => q.x >= b.x0 - 1 && q.x < b.x1).map(q => q.x)); for (const g of s.signs) if (g.x >= b.x0 - 1 && g.x < f) b.cx = Math.max(b.cx, g.x1 + sp); }
+    }
     y.bars = out;
   }
   return { w: vp.width, h: vp.height, systems };
@@ -4198,6 +4221,7 @@ function alignPdf(pages, sc){
   }
   const pairs = []; for (let i = A, j = B; i || j;) { const h = how[i * W + j]; if (h === 1) { pairs.push([P[--i], X[--j]]); } else if (h === 2) i--; else j--; } pairs.reverse();
   // Vilken notrad är vilken: avgörs per system, för alla takter i systemet tillsammans
+  const t0 = new Map(); for (const b of sc.bars) if (!t0.has(b.m.id)) t0.set(b.m.id, b.t);
   const notes = new Map(), bars = new Map(), staves = new Set(), bySys = new Map(); let ok = 0, all = 0;
   for (const q of pairs) { if (!bySys.has(q[0].y)) bySys.set(q[0].y, []); bySys.get(q[0].y).push(q); }
   for (const [y, list] of bySys) {
@@ -4211,12 +4235,12 @@ function alignPdf(pages, sc){
     for (let i = 1; i <= k; i++) for (let j = 1; j <= n; j++) D[i][j] = Math.max(D[i][j - 1], D[i - 1][j], D[i - 1][j - 1] + Math.max(0, sc_[i - 1][j - 1].v) + 0.01);
     const pick = []; for (let i = k, j = n; i && j;) { if (D[i][j] === D[i][j - 1]) j--; else if (D[i][j] === D[i - 1][j]) i--; else { pick.push([--i, --j]); } }
     for (const [p, x] of list) {
-      const g = p.g, box = { page: p.page, x: p.b.x0 / g.w, w: (p.b.x1 - p.b.x0) / g.w, y: y.top / g.h, h: (y.bot - y.top) / g.h, sp: y.sp / g.h };
+      const g = p.g, box = { page: p.page, x: p.b.x0 / g.w, w: (p.b.x1 - p.b.x0) / g.w, y: y.top / g.h, h: (y.bot - y.top) / g.h, sp: y.sp / g.h, cx: p.b.cx / g.w, on: [] };
       let hit = 0, want = 0;
       for (const [i, j] of pick) {
         const hs = p.st[i].h.map(q => ({ ...q, dia: q.pos + (q.off == null ? 30 : q.off) + sc_[i][j].o })), xs = x.st[j].h; if (hs.length || xs.length) staves.add(names[j]);
         want += xs.length;
-        const put = (q, h) => { notes.set(q.id, { page: p.page, x: h.x / g.w, y: h.y / g.h, w: h.w / g.w, h: y.sp / g.h }); h.used = true; q.x = h.x; hit++; };
+        const put = (q, h) => { notes.set(q.id, { page: p.page, x: h.x / g.w, y: h.y / g.h, w: h.w / g.w, h: y.sp / g.h }); h.used = true; q.x = h.x; hit++; box.on.push([q.t - t0.get(x.m.id), h.x / g.w]); };
         const left = [];
         for (const d of new Set(xs.map(q => q.dia))) {
           const ts = [...new Set(xs.filter(q => q.dia === d).map(q => q.t))].sort((a, b) => a - b), hh = hs.filter(h => h.dia === d);
@@ -4283,7 +4307,8 @@ function pvPlace(t){
   $('#pvBar').textContent = bar ? (bar.m.n === '0' ? 'Upptakt' : bar.m.n ? 'Takt ' + bar.m.n : '') : '';
   if (!bb) { O.cur = null; pvDraw(); return; }
   const here = O.sc.evs.flatMap(e => ovHear(e) ? e.segs.filter(s => Math.abs(s.t - t) < 2) : []).map(s => O.map.notes.get(s.id)).filter(b => b && b.page === bb.page);
-  O.cur = here.length ? { page: bb.page, x: Math.min(...here.map(b => b.x)) - 0.002, y: bb.y - bb.sp * 2, h: bb.h + bb.sp * 4 } : bb.ok ? null : { page: bb.page, x: bb.x, w: bb.w, y: bb.y - bb.sp, h: bb.h + bb.sp * 2 };
+  if (O.playing) O.cur = { page: bb.page, x: ovBeatX(bar, bb.on, bb.cx, bb.x + bb.w, t) - 0.002, y: bb.y - bb.sp * 2, h: bb.h + bb.sp * 4 };
+  else O.cur = here.length ? { page: bb.page, x: Math.min(...here.map(b => b.x)) - 0.002, y: bb.y - bb.sp * 2, h: bb.h + bb.sp * 4 } : bb.ok ? null : { page: bb.page, x: bb.x, w: bb.w, y: bb.y - bb.sp, h: bb.h + bb.sp * 2 };
   if (bb.page === V.page) O.follow = true;
   if (O.follow && bb.page !== V.page) { V.flipDir = bb.page > V.page ? 1 : -1; V.page = bb.page; V.startAt = 0; V.undo = []; V.redo = []; hideUndo(); showPage({ quiet: true }).then(() => pvScroll(bb)); }
   else if (O.follow) pvScroll(bb);
