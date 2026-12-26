@@ -407,9 +407,9 @@ body.alpha-pad .app{padding-right:44px}
   <div id="pv" hidden>
     <div class="prow">
       <button class="tb" id="pvStart" title="Till början" aria-label="Till början">⏮︎</button>
-      <button class="tb" id="pvPrev" title="Föregående ton">‹ Ton</button>
+      <button class="tb" id="pvPrev" title="Föregående ton (vänsterpil)">‹ Ton</button>
       <button class="tb" id="pvPlay" aria-label="Spela">▶</button>
-      <button class="tb" id="pvNext" title="Nästa ton">Ton ›</button>
+      <button class="tb" id="pvNext" title="Nästa ton (högerpil)">Ton ›</button>
       <div id="pvNowBox"><span id="pvNow">–</span><span id="pvBar"></span></div>
       <select id="pvVoice" aria-label="Stämma"></select>
       <select id="pvMix" aria-label="Vad som hörs" hidden><option value="alla">Alla lika</option><option value="stark">Min starkast</option><option value="bara">Bara min</option><option value="utan">Alla utom min</option></select>
@@ -3151,6 +3151,9 @@ document.addEventListener('keydown', e => {
   if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
   const k = e.key;
   if (k === ' ' && O.pv) { e.preventDefault(); $('#pvPlay').onclick(); return; }
+  // Dator med spelraden öppen: vänster/höger stegar ton för ton (upp/ner och Page Up/Down bläddrar).
+  // På iPad bläddrar alla piltangenter som förut, eftersom bläddringspedaler skickar dem.
+  if (O.pv && O.sc && (k === 'ArrowRight' || k === 'ArrowLeft') && !e.metaKey && !e.ctrlKey && !e.altKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); ovMove(k === 'ArrowRight' ? 1 : -1); return; }
   if (['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(k)) { e.preventDefault(); go(1); }
   else if (['ArrowLeft','ArrowUp','PageUp'].includes(k)) { e.preventDefault(); go(-1); }
   else if (k === 'Escape') { if (!$('#vlist').hidden) $('#vlist').hidden = true; else closeViewer(); }
@@ -4368,6 +4371,8 @@ $('#pvGear').onclick = () => { ovSave({ more: !ovSet().more }); pvUi(); };
 $('#pvOnly').onclick = () => { const id = O.id; pvClose(); openOva(id); };
 $('#pvClose').onclick = pvClose;
 window.addEventListener('resize', () => { if (O.pv) pvFit(); });
+// Släpp fokus efter ett val, så att piltangenterna går till noterna och inte byter stämma eller tempo
+for (const s of ['#pv', '#ova']) $(s).addEventListener('change', e => { if (/select|input/i.test(e.target.tagName)) e.target.blur(); });
 
 /* -- Lägg in MusicXML i hemskärmsappen -- */
 $('#mxBtn').onclick = () => { S.mxTarget = null; $('#mxIn').click(); };
