@@ -7,6 +7,7 @@
 //   wix:            medlemsläget som visas på hemsidan (noter, låtlistor och anteckningar kommer från hemsidan).
 //                   Byggs i mappen medlem/:  node bygg/build-pwa.mjs medlem 2026.11.21a wix
 //
+// verovio/ (notritaren) och ljud/ ligger i roten och används av båda lägena. Byggskriptet rör inte verovio/.
 // pdf.js (legacy-bygget) hämtas från pdfjs-dist, ikonerna görs med sharp (bara pwa).
 import { createRequire } from 'module';
 import fs from 'fs'; import path from 'path'; import url from 'url';
@@ -98,7 +99,9 @@ Allt sparas lokalt på iPaden. Appen fungerar helt offline när den väl är ins
 
 Version ${version}. Byggd av samma källkod som Claude-artefakten "Notstället". pdf.js (Apache 2.0) ingår, se LICENSE-pdfjs.txt.
 
-Pianoljudet till Toner är *Salamander Grand Piano* (Yamaha C5) av Alexander Holm, licens CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Filerna i \`ljud/piano/\` är förkortade till 7 sekunder och gjorda till mono 64 kbit/s; se ljud/piano/README-salamander.txt.
+Öva (spelbara noter ur MusicXML) ritar noterna med *Verovio* 6.5.0 från RISM Digital, licens LGPL-3.0 (https://github.com/rism-digital/verovio). Filen \`verovio/verovio-toolkit-wasm.js\` är oförändrad från npm-paketet \`verovio\`, delas av båda lägena och kan bytas ut mot en annan version.
+
+Pianoljudet till Toner, Piano och Öva är *Salamander Grand Piano* (Yamaha C5) av Alexander Holm, licens CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Filerna i \`ljud/piano/\` är förkortade till 7 sekunder och gjorda till mono 64 kbit/s; se ljud/piano/README-salamander.txt.
 
 ## Medlemsläget (medlem/)
 

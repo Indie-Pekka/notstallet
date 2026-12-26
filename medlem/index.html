@@ -197,6 +197,45 @@ body.alpha-pad .app{padding-right:44px}
 #vlist h3{margin:4px 6px 10px}
 #vlist button.item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 8px;min-height:48px}
 #vlist button.item[aria-current=true]{background:var(--acc-soft);font-weight:600}
+/* Öva – spelbara noter */
+#ova{position:fixed;inset:0;z-index:44;background:var(--bg);display:flex;flex-direction:column}
+#ovTop,#ovBot{background:rgba(250,248,244,.99);display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:8px 12px;flex:none}
+#ovTop{border-bottom:1px solid var(--line);padding-top:max(8px,env(safe-area-inset-top))}
+#ovBot{border-top:1px solid var(--line);padding-bottom:max(10px,env(safe-area-inset-bottom));justify-content:center}
+#ovTitle{font-weight:600;flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ovTop select,#ovBot select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:9px;background:#fff;padding:0 8px;max-width:200px}
+#ovMine{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#ovSizeGrp{display:flex;gap:4px}
+#ovMix button{padding:0 12px;min-height:42px;white-space:nowrap}
+#ovScroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;background:#fff;position:relative;touch-action:pan-y}
+#ovPage{position:relative;padding:8px 8px 40vh}
+#ovSvg{position:relative;z-index:1;color:#1f1c18}
+#ovSvg svg{display:block}
+#ovSvg g.note.min{fill:#1e5bb8;color:#1e5bb8}
+#ovSvg g.note.min .stem,#ovSvg g.note.min .stem *{stroke:#1e5bb8}
+#ovSvg g.note.on,#ovSvg g.note.on *{fill:#c2410c;stroke:#c2410c;color:#c2410c}
+#ovMarks{position:absolute;left:8px;top:8px;z-index:0;pointer-events:none}
+#ovMarks i{position:absolute;background:#fdf0c4}
+#ovCur{position:absolute;left:8px;top:8px;width:20px;border-radius:5px;background:rgba(194,65,12,.16);pointer-events:none;z-index:0}
+#ovMsg{position:absolute;left:0;right:0;top:34%;text-align:center;color:var(--muted);padding:0 24px}
+#ova.wait #ovBot,#ova.wait #ovMine,#ova.wait #ovVoice{opacity:.35;pointer-events:none}
+#ovPlay{min-width:72px;height:52px;font-size:20px;background:var(--acc);border-color:var(--acc);color:#fff}
+#ovBot .tb{height:52px}
+#ovPrev,#ovNext{min-width:84px}
+#ovNowBox{min-width:150px;text-align:center;line-height:1.2}
+#ovNow{display:block;font-size:20px;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums}
+#ovBar{font-size:13px;color:var(--muted)}
+#ovRow2{flex-basis:100%;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+#ovRow2 .tb{height:42px;font-size:14px}
+#ovRate{width:130px;accent-color:var(--acc)}
+#ovRateTxt{min-width:48px;font-variant-numeric:tabular-nums}
+#ovToast{position:absolute;left:50%;bottom:190px;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;border-radius:999px;padding:9px 18px;font-size:16px;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap;z-index:3}
+#ovToast.show{opacity:1}
+#vOva{border-color:var(--acc);color:var(--acc);font-weight:600}
+@media (max-width:640px){
+  #ovTop{padding:6px 8px;gap:6px} #ovTop select{max-width:150px} #ovMine{display:contents} #ovMine[hidden]{display:none!important} #ovMix{flex-basis:100%} #ovMix button{padding:0 4px;font-size:14px}
+  #ovNowBox{flex-basis:100%;order:-1} #ovBot{gap:6px;padding:6px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom))} #ovPrev,#ovNext{min-width:64px} #ovRow2{gap:6px} #ovRow2 .tb{padding:0 7px;font-size:13px} #ovRate{width:100px}
+}
 </style>
 </head>
 <body>
@@ -208,6 +247,7 @@ body.alpha-pad .app{padding-right:44px}
     <button class="btn primary" id="addBtn">＋ Lägg till noter</button>
     <input type="file" id="fileIn" accept="application/pdf,.pdf" multiple hidden>
     <input type="file" id="bkFile" hidden>
+    <input type="file" id="mxIn" multiple hidden>
   </header>
   <div class="status" id="status"></div>
   <nav class="tabs" role="tablist">
@@ -219,6 +259,7 @@ body.alpha-pad .app{padding-right:44px}
   <section id="pNoter">
     <div class="tools">
       <input class="search" id="search" type="search" placeholder="Sök titel, kör eller filnamn" autocomplete="off">
+      <button class="btn" id="mxBtn" title="Lägg till spelbara noter (MusicXML)" hidden>♫ MusicXML</button>
       <button class="btn" id="selBtn">Välj flera</button>
     </div>
     <div class="chips" id="chips"></div>
@@ -272,6 +313,7 @@ body.alpha-pad .app{padding-right:44px}
       <button class="tb" id="vRedo" title="Gör om">↷</button>
     </div>
     <div class="grp">
+      <button class="tb" id="vOva" title="Spela upp noterna, välj stämma och stega ton för ton" hidden>▶ Öva</button>
       <button class="tb" id="vTon" title="Toner att ge kören">♪ Toner</button>
       <button class="tb" id="vTonPlay" title="Spela tonerna" aria-label="Spela tonerna" hidden>▶</button>
       <button class="tb" id="vPiano" title="Fritt piano – spela toner utan att spara dem">🎹</button>
@@ -334,7 +376,7 @@ body.alpha-pad .app{padding-right:44px}
       <button class="tb" id="tIhop" aria-pressed="true">Alla ihop sist</button>
       <button class="tb" id="tClear">Rensa</button>
     </div>
-    <p class="thint">Tryck på tangenterna för att lägga till toner, högst 8. Tryck på en ton för att höra den, ✕ tar bort den. Tonerna sparas för noten. I metronomens tempo kommer en ton per slag och ackordet ligger en takt. H = engelska B, B = engelska B♭.<span id="tCredit"> Pianoljud: Salamander Grand Piano av Alexander Holm (CC BY 3.0).</span></p>
+    <p class="thint">Tryck på tangenterna för att lägga till toner, högst 8. Tryck på en ton för att höra den, ✕ tar bort den. Tonerna sparas för noten. I metronomens tempo kommer en ton per slag och ackordet ligger en takt.<span id="tCredit"> Pianoljud: Salamander Grand Piano av Alexander Holm (CC BY 3.0).</span></p>
   </div>
   <div id="zoomPill" hidden><span id="zoomTxt"></span><button class="btn primary" id="zoomSave">Spara för den här noten</button><button class="btn" id="zoomReset">Återställ</button></div>
   <div id="vtoast"></div>
@@ -352,6 +394,37 @@ body.alpha-pad .app{padding-right:44px}
     <button class="btn small" id="pClose" title="Stäng pianot">✕</button>
   </div>
   <div class="kb" id="pKeys"></div>
+</div>
+
+<div id="ova" hidden>
+  <div id="ovTop">
+    <button class="tb" id="ovClose" title="Stäng">‹ Stäng</button>
+    <div id="ovTitle"></div>
+    <select id="ovVoice" aria-label="Stämma"></select>
+    <div id="ovMine" hidden>
+      <div class="seg" id="ovMix" role="group" aria-label="Vad som hörs">
+        <button data-m="alla">Alla lika</button><button data-m="stark">Min starkast</button><button data-m="bara">Bara min</button><button data-m="utan">Alla utom min</button>
+      </div>
+      <button class="tb" id="ovOnly" title="Visa bara notraden för min stämma">Visa bara min</button>
+    </div>
+    <span id="ovSizeGrp"><button class="tb" id="ovSmall" title="Mindre noter">A−</button><button class="tb" id="ovBig" title="Större noter">A+</button></span>
+  </div>
+  <div id="ovScroll"><div id="ovPage"><div id="ovMarks"></div><div id="ovCur" hidden></div><div id="ovSvg"></div></div><p id="ovMsg" hidden></p></div>
+  <div id="ovToast" role="status"></div>
+  <div id="ovBot">
+    <button class="tb" id="ovStart" title="Till början" aria-label="Till början">⏮︎</button>
+    <button class="tb" id="ovPrev" title="Föregående ton">‹ Ton</button>
+    <button class="tb" id="ovPlay" aria-label="Spela">▶</button>
+    <button class="tb" id="ovNext" title="Nästa ton">Ton ›</button>
+    <div id="ovNowBox"><span id="ovNow">–</span><span id="ovBar"></span></div>
+    <div id="ovRow2">
+      <label class="mlab" style="display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)">Tempo <input type="range" id="ovRate" min="30" max="130" step="5"> <span id="ovRateTxt"></span></label>
+      <button class="tb" id="ovLoop" title="Repetera ett antal takter">⟲ Repetera</button>
+      <button class="tb" id="ovInr" title="En takt klick innan det börjar">Räkna in</button>
+      <button class="tb" id="ovKlick" title="Metronomklick">Klick</button>
+      <label id="ovLjudLab"><select id="ovLjud" aria-label="Ljud" style="min-height:42px;font-size:14px"><option value="piano">Piano</option><option value="pipa">Stämpipa</option></select></label>
+    </div>
+  </div>
 </div>
 
 <div id="selBar" hidden>
@@ -374,11 +447,12 @@ import * as pdfjsLib from './pdf.min.mjs';
 
 // 'artifact' = versionen i Claude (molnlagring), 'pwa' = hemskärmsappen (allt sparas på iPaden). Sätts av byggskriptet.
 const APP_MODE = 'wix';
-const APP_VERSION = '2026.12.23a';
+const APP_VERSION = '2026.12.26a';
 const LOCAL = APP_MODE === 'pwa';
 // 'wix' = medlemsläget på popkörernas hemsida: noter, låtlistor och anteckningar kommer från hemsidan via
 // sidan som bäddar in appen (postMessage). Medlemmen läser och antecknar men laddar inte upp och tar inte bort något.
 const MEMBER = APP_MODE === 'wix';
+const ROOT = MEMBER ? '../' : ''; // ljud/ och verovio/ ligger i repots rot och delas av båda lägena
 // Zoom (nyp med två fingrar + sparad zoom per not). Avstängd tills vidare (28 nov 2026, Hugo) – sätt true för att slå på igen.
 // Sparade zoomnivåer ligger kvar i datan och används igen när zoomen slås på.
 const ZOOM_ON = false;
@@ -537,6 +611,7 @@ function cleanNot(id, d){
     tempo: +d.tempo >= 20 && +d.tempo <= 300 ? Math.round(+d.tempo) : undefined,
     tempoKoll: d.tempoKoll === true ? 1 : (+d.tempoKoll > 0 ? +d.tempoKoll : undefined), // version av avläsningen som har körts
     tempoSrc: d.tempoSrc === 'not' ? 'not' : undefined,
+    mx: d.mx ? String(d.mx).slice(0, 200) : undefined, // MusicXML-fil finns (filnamnet)
     toner: cleanToner(d.toner), // toner att ge kören (MIDI-nummer, 60 = C4), i den ordning de skrevs in
     skapad: +d.skapad || 0, uppdaterad: +d.uppdaterad || 0 };
 }
@@ -575,11 +650,12 @@ function cleanStrokes(arr){
 // Sidan (portalens app på hemsidan) svarar på:
 //   klar          → data { medlem, kor, noter[], listor[], mappar[], anteckningar{}, start }
 //   pdf { not }   → svar med pdf-filen (ArrayBuffer). Sidan hämtar den själv från hemsidan, så inga CORS-regler behövs.
-//   spara { andring } → svar ok / fel. andring = { typ:'sida', not, sida, streck, stopp, uppdaterad } | { typ:'not', not, zoom, tempo }
+//   spara { andring } → svar ok / fel. andring = { typ:'sida', not, sida, streck, stopp, uppdaterad } | { typ:'not', not, zoom, tempo, toner }
+//   mx { not }    → svar med låtens MusicXML-fil (ArrayBuffer)
 //   stang         → sidan stänger helskärmsrutan
 // Meddelanden godtas bara från fönstret som bäddar in appen, och bara från hemsidans domäner.
 const SITE_ORIGIN = /^https:\/\/(?:[a-z0-9-]+\.)*(?:enstoringproduktion\.se|wixsite\.com|wixstudio\.io|wixstudio\.com)$/;
-const W = { origin: null, seq: 0, wait: new Map(), medlem: null, kor: '', pdf: {}, sent: {}, got: false, ready: null, readyRes: null, timer: null };
+const W = { origin: null, seq: 0, wait: new Map(), medlem: null, kor: '', pdf: {}, mx: {}, sent: {}, got: false, ready: null, readyRes: null, timer: null };
 W.ready = new Promise(r => { W.readyRes = r; });
 function wPost(msg, transfer){
   if (!MEMBER || window.parent === window) return;
@@ -605,7 +681,7 @@ window.addEventListener('message', e => {
     if (m.ok) w.res(m.data); else w.rej({ code: m.kod || 'fel', message: String(m.fel || 'Något gick fel.') });
   }
 });
-// Skrivningar i medlemsläget: bara egna anteckningar, bläddringspunkter, zoom och tempo. Allt annat ändras inte här.
+// Skrivningar i medlemsläget: bara egna anteckningar, bläddringspunkter, zoom, tempo och toner. Allt annat ändras inte här.
 function memberDb(){
   const save = async (path, data) => {
     const i = path.indexOf('/'), coll = path.slice(0, i), key = path.slice(i + 1);
@@ -615,7 +691,7 @@ function memberDb(){
       return wAsk('spara', { andring: { typ: 'sida', not, sida, streck: data ? a.streck || [] : [], stopp: data ? a.stopp || [] : [], uppdaterad: +a.uppdaterad || Date.now() } });
     }
     if (coll === 'noter' && data) {
-      const set = { zoom: data.zoom || null, tempo: data.tempo && data.tempoSrc !== 'not' ? data.tempo : null };
+      const set = { zoom: data.zoom || null, tempo: data.tempo && data.tempoSrc !== 'not' ? data.tempo : null, toner: data.toner || null };
       const sig = JSON.stringify(set);
       if (W.sent[key] === sig) return; // inget som sparas på hemsidan har ändrats (t.ex. bara sidantalet)
       await wAsk('spara', { andring: { typ: 'not', not: key, ...set } });
@@ -626,6 +702,7 @@ function memberDb(){
 }
 async function wipeMemberCache(){
   for (const st of ['pdf', 'ann', 'pending']) for (const k of await IDB.keys(st)) await IDB.del(st, k);
+  for (const k of await IDB.keys('kv')) if (String(k).startsWith('mx:')) await IDB.del('kv', k);
   S.ann.clear(); S.annLoaded.clear(); S.pending.clear(); S.cached.clear();
   for (const id of [...docCache.keys()]) forgetDoc(id);
 }
@@ -637,10 +714,10 @@ async function wData(d){
   S.settings.medlemId = me; IDB.put('kv', 'settings', S.settings);
   W.medlem = d.medlem || null; W.kor = String(d.kor || '');
   const filer = (await IDB.get('kv', 'pdfFil')) || {};
-  const noter = {}, nyFil = {};
+  const noter = {}, nyFil = {}; W.mx = {};
   for (const x of Array.isArray(d.noter) ? d.noter : []) {
     if (!x || typeof x.id !== 'string') continue;
-    const n = cleanNot(x.id, { titel: x.titel, korer: x.korer, filnamn: x.filnamn, sidor: x.sidor, zoom: x.zoom, tempo: x.tempo, uppdaterad: x.uppdaterad, skapad: x.uppdaterad });
+    const n = cleanNot(x.id, { titel: x.titel, korer: x.korer, filnamn: x.filnamn, sidor: x.sidor, zoom: x.zoom, tempo: x.tempo, toner: x.toner, mx: x.mx, uppdaterad: x.uppdaterad, skapad: x.uppdaterad });
     const old = S.noter[x.id];
     if (old && old.tempoSrc === 'not' && !n.tempo) { n.tempo = old.tempo; n.tempoSrc = 'not'; } // tempo som lästs av från noten på enheten
     if (old && old.sidor && !n.sidor) n.sidor = old.sidor;
@@ -648,7 +725,8 @@ async function wData(d){
     noter[x.id] = n;
     W.pdf[x.id] = { fil: String(x.fil || '') };
     nyFil[x.id] = String(x.fil || '');
-    W.sent[x.id] = JSON.stringify({ zoom: n.zoom || null, tempo: x.tempo ? n.tempo || null : null });
+    if (x.mx) W.mx[x.id] = String(x.mx);
+    W.sent[x.id] = JSON.stringify({ zoom: n.zoom || null, tempo: x.tempo ? n.tempo || null : null, toner: n.toner || null });
     // Ny pdf för låten på hemsidan: glöm den gamla filen och anteckningarna som hörde till den
     if (filer[x.id] && filer[x.id] !== nyFil[x.id]) {
       forgetDoc(x.id); IDB.del('pdf', x.id); S.cached.delete(x.id);
@@ -657,6 +735,7 @@ async function wData(d){
   }
   for (const id of Object.keys(filer)) if (!noter[id]) { IDB.del('pdf', id); S.cached.delete(id); } // noter som inte längre visas för medlemmen
   IDB.put('kv', 'pdfFil', nyFil);
+  for (const k of await IDB.keys('kv')) if (String(k).startsWith('mx:') && !W.mx[k.slice(3)]) IDB.del('kv', k);
   S.noter = noter;
   S.listor = {}; for (const l of Array.isArray(d.listor) ? d.listor : []) if (l && typeof l.id === 'string') S.listor[l.id] = cleanList(l.id, l);
   S.mappar = {}; for (const m of Array.isArray(d.mappar) ? d.mappar : []) if (m && typeof m.id === 'string') S.mappar[m.id] = cleanMapp(m.id, m);
@@ -675,6 +754,7 @@ async function wData(d){
   if (first && W.kor && allKorer().length > 1 && allKorer().includes(W.kor)) S.korFilter = W.kor;
   S.dbStatus = 'online'; S.lastError = '';
   render();
+  if (O.open && !hasMx(S.noter[O.id])) closeOva();
   if (V.open) { if (!V.queue.every(id => S.noter[id])) closeViewer(); else { updateBar(); drawInk(); } }
   if (first && d.start && S.noter[d.start] && !V.open) openViewer([d.start], 0, 1, null);
   flushSoon(300);
@@ -901,7 +981,7 @@ function sortedNoter(filter = S.search, kor = S.korFilter, onlyFree = false){
 }
 function notSub(n){
   const parts = [korerOf(n).join(', ') || 'Ingen kör', n.sidor ? n.sidor + ' s.' : '', n.medNot ? 'med noteringar' : ''].filter(Boolean).join(' · ');
-  if (LOCAL) return esc(parts);
+  if (LOCAL) return esc(parts) + (hasMx(n) ? '<span class="badge">▶ Öva</span>' : '');
   if (MEMBER) return esc(parts) + (hasAnn(n.id) ? '<span class="badge ann">dina anteckningar</span>' : '') + (S.cached.has(n.id) ? '<span class="badge ok">på enheten</span>' : '');
   let badge = '';
   if (!S.cached.has(n.id)) badge = n.asset ? '<span class="badge">i molnet</span>' : '<span class="badge warn">på annan enhet</span>';
@@ -925,8 +1005,9 @@ function renderNoterInner(){
     return;
   }
   el.innerHTML = items.map(n => `<div class="row" data-l="${firstLetter(n.titel)}"><button class="main" data-open="${esc(n.id)}"><div class="t">${esc(n.titel)}</div><div class="s">${notSub(n)}</div></button>` +
-    (MEMBER ? '' : `<button class="btn small" data-tolist="${esc(n.id)}">＋ Låtlista</button><button class="btn small" data-edit="${esc(n.id)}">Ändra</button>`) + `</div>`).join('');
+    (hasMx(n) && MEMBER ? `<button class="btn small" data-ova="${esc(n.id)}">▶ Öva</button>` : '') + (MEMBER ? '' : `<button class="btn small" data-tolist="${esc(n.id)}">＋ Låtlista</button><button class="btn small" data-edit="${esc(n.id)}">Ändra</button>`) + `</div>`).join('');
   el.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openViewer([b.dataset.open], 0, 1, null));
+  el.querySelectorAll('[data-ova]').forEach(b => b.onclick = () => openOva(b.dataset.ova));
   el.querySelectorAll('[data-tolist]').forEach(b => b.onclick = () => addToListDialog(b.dataset.tolist));
   el.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editNot(b.dataset.edit));
 }
@@ -1612,8 +1693,11 @@ function editNot(id){
     <div class="field" style="margin-top:10px">Körer<div id="eKor"></div></div>
     <p style="margin-top:12px;font-size:14px;color:var(--muted)">${esc(n.filnamn)} · ${n.sidor} s. · ${esc(fmtMB(n.storlek))}<br>${esc(molnTxt)} ${S.cached.has(id) ? 'Finns offline på enheten.' : ''}
     ${inLists.length ? '<br>Finns i: ' + esc(inLists.join(', ')) : ''}</p>
+    ${LOCAL ? `<div class="field" style="margin-top:4px">Spelbara noter (MusicXML)<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--fg)">${n.mx ? `<span style="flex:1;min-width:140px;overflow-wrap:anywhere">${esc(n.mx)}</span>` : ''}<button class="btn small" id="eMx">${n.mx ? 'Byt fil' : '♫ Lägg till fil'}</button>${n.mx ? '<button class="btn small danger" id="eMxDel">Ta bort</button>' : ''}</div></div>` : ''}
     <div class="actions"><button class="btn danger" id="eDel" style="margin-right:auto">Ta bort</button><button class="btn" id="eNo">Avbryt</button><button class="btn primary" id="eOk">Spara</button></div>`);
   const picker = korPicker($('#eKor'), korerOf(n));
+  if ($('#eMx')) $('#eMx').onclick = () => { S.mxTarget = id; $('#mxIn').click(); };
+  if ($('#eMxDel')) $('#eMxDel').onclick = () => { delete n.mx; IDB.del('kv', 'mx:' + id); writeNot(id); render(); if (V.open) updateBar(); editNot(id); };
   $('#eNo').onclick = closeModal;
   $('#eOk').onclick = () => { const m = S.noter[id]; if (m) { m.titel = $('#eTitel').value.trim() || m.titel; m.korer = picker.get(); writeNot(id); } closeModal(); render(); };
   $('#eDel').onclick = () => confirmBox('Ta bort noten?', `”${esc(n.titel)}” och alla dess anteckningar tas bort från alla enheter${inLists.length ? ', och plockas bort ur ' + inLists.length + ' låtlist' + (inLists.length === 1 ? 'a' : 'or') : ''}. Det går inte att ångra.`, 'Ta bort', () => deleteNot(id));
@@ -1624,7 +1708,7 @@ async function deleteNot(id){
   for (const l of Object.values(S.listor)) if (l.verk.includes(id)) { l.verk = l.verk.filter(x => x !== id); writeList(l.id); }
   delete S.noter[id]; IDB.put('kv','noter',S.noter); queueWrite('noter/' + id, null);
   removeFromUploadQueue(id);
-  forgetDoc(id); IDB.del('pdf', id); S.cached.delete(id);
+  forgetDoc(id); IDB.del('pdf', id); IDB.del('kv', 'mx:' + id); S.cached.delete(id);
   const range = IDBKeyRange.bound(id + '_p', id + '_p￿');
   const keys = new Set(await IDB.keys('ann', range));
   for (const k of [...S.ann.keys()]) if (k.startsWith(id + '_p')) keys.add(k);
@@ -1892,11 +1976,12 @@ async function exportBackup(){
   openModal(`<h2>${LOCAL ? 'Säkerhetskopierar' : 'Exporterar allt'}</h2><p id="exTxt">Samlar noter…</p><ul class="prog" id="exErr"></ul><div class="actions"><button class="btn" id="exClose" disabled>Stäng</button></div>`);
   const set = t => { const x = $('#exTxt'); if (x) x.textContent = t; };
   const files = [], missing = [];
-  let i = 0;
+  let i = 0, mxN = 0;
   for (const id of ids) {
     i++; set(`Hämtar noter ${i} av ${ids.length}…`);
     try { const b = await getPdfBytes(id); files.push({ name: `noter/${id}.pdf`, data: new Uint8Array(b) }); }
     catch (e) { missing.push(S.noter[id].titel); }
+    if (LOCAL && S.noter[id].mx) { const x = await IDB.get('kv', 'mx:' + id); if (x && x.xml) { files.push({ name: `musicxml/${id}.musicxml`, data: new TextEncoder().encode(x.xml) }); mxN++; } }
   }
   set('Samlar anteckningar och låtlistor…');
   const meta = {
@@ -1928,7 +2013,7 @@ async function exportBackup(){
   } catch (e) { set(e && e.name === 'AbortError' ? 'Avbrutet – ingen fil sparades.' : 'Kunde inte spara filen' + (e && (e.message || e.code) ? ': ' + (e.message || e.code) : '.')); }
   if (ok) {
     S.settings.lastBackup = Date.now(); IDB.put('kv', 'settings', S.settings);
-    set(`Klart! ${files.length - 2} noter${missing.length ? `, ${missing.length} kunde inte hämtas` : ''}. ${LOCAL ? 'Spara gärna filen i iCloud Drive.' : 'Läs in filen i hemskärmsappen med ”Hämta från kopia”.'} (${fmtMB(blob.size)})`);
+    set(`Klart! ${files.length - 2 - mxN} noter${missing.length ? `, ${missing.length} kunde inte hämtas` : ''}. ${LOCAL ? 'Spara gärna filen i iCloud Drive.' : 'Läs in filen i hemskärmsappen med ”Hämta från kopia”.'} (${fmtMB(blob.size)})`);
   }
   missing.forEach(t => $('#exErr').insertAdjacentHTML('beforeend', `<li><span>${esc(t)}</span><span>kunde inte hämtas</span></li>`));
   const c = $('#exClose'); if (c) { c.disabled = false; c.onclick = () => { closeModal(); render(); }; }
@@ -1948,6 +2033,9 @@ $('#bkFile').onchange = async e => {
     for (const id of ids) {
       i++; set(`Lägger in noter ${i} av ${ids.length}…`);
       const n = cleanNot(id, meta.noter[id]);
+      const mx = LOCAL && z[`musicxml/${id}.musicxml`];
+      if (mx && !(S.noter[id] && S.noter[id].mx) && (S.noter[id] || !(n.sha && shas.has(n.sha)))) { await IDB.put('kv', 'mx:' + id, { xml: new TextDecoder().decode(mx) }); if (S.noter[id]) S.noter[id].mx = n.mx; }
+      else if (!mx) delete n.mx;
       if (S.noter[id] || (n.sha && shas.has(n.sha))) { fanns++; continue; }
       const data = z[`noter/${id}.pdf`]; if (!data) continue;
       const buf = data.slice().buffer;
@@ -2394,20 +2482,20 @@ function kbHTML(start, octaves, used){
 
 /* ---------- Toner: skriv in toner per not och spela upp dem för kören ---------- */
 // Sparas i noten som MIDI-nummer (60 = mittens C = C4) i den ordning de skrevs in.
-// Svenska tonnamn: H = engelska B, B = engelska B♭.
-const TON_NAMN = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'B', 'H'];
+// Tonnamn: B = tonen under C, Bb = halvtonen under den (Hugo, dec 2026).
+const TON_NAMN = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const TON_LEN = { kort: 0.6, normal: 1.0, lang: 1.6 }; // sekunder per ton. 'slag' = ett slag i metronomens tempo
 const T = { master: null, timers: [], playing: false, seq: false, hi: -1, tok: 0 };
 // Pianoljud: Salamander Grand Piano (Yamaha C5) av Alexander Holm, CC BY 3.0 – inspelat var tredje halvton från A0 till C8.
 // Filerna ligger bredvid appen (ljud/piano/) och sparas på iPaden. Tonerna däremellan spelas med ändrad hastighet.
-// Finns bara i hemskärmsappen; annars (och om filerna inte går att läsa) används stämpipeljudet.
-const PIANO_OK = LOCAL;
+// Medlemsläget (medlem/) läser samma filer ur hemskärmsappens mapp (ROOT). Går de inte att läsa används stämpipan.
+const PIANO_OK = LOCAL || MEMBER;
 const PIANO = { bufs: new Map(), loading: new Map(), failed: false };
 function pianoSample(m){ const s = Math.max(21, Math.min(108, 21 + 3 * Math.round((m - 21) / 3))); return { s, name: ({ 9: 'A', 0: 'C', 3: 'Ds', 6: 'Fs' })[s % 12] + (Math.floor(s / 12) - 1) }; }
 function pianoLoadOne(ctx, name){
   if (PIANO.bufs.has(name)) return Promise.resolve(PIANO.bufs.get(name));
   if (!PIANO.loading.has(name)) PIANO.loading.set(name, (async () => {
-    const r = await fetch('ljud/piano/' + name + '.mp3');
+    const r = await fetch(ROOT + 'ljud/piano/' + name + '.mp3');
     if (!r.ok) throw new Error('saknas');
     const ab = await r.arrayBuffer();
     const buf = await new Promise((res, rej) => { try { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); } catch (e) { rej(e); } });
@@ -2510,7 +2598,7 @@ function renderTon(){
   vb.textContent = toner.length ? '♪ ' + toner.slice(0, 4).map(tonName).join(' ') + (toner.length > 4 ? ' …' : '') : '♪ Toner';
   // Liten ▶ bredvid tonerna: spela (eller stoppa) utan att öppna tonpanelen
   const pb = $('#vTonPlay');
-  pb.hidden = MEMBER || !toner.length;
+  pb.hidden = !toner.length;
   pb.textContent = T.seq ? '■' : '▶'; pb.classList.toggle('on', T.seq);
   pb.title = T.seq ? 'Stoppa tonerna' : 'Spela tonerna'; pb.setAttribute('aria-label', pb.title);
   if ($('#ton').hidden) return;
@@ -2560,7 +2648,7 @@ $('#tClear').onclick = () => { const n = tonNot(); if (!n || !(n.toner || []).le
 
 /* ---------- Fritt piano: spela toner utan att något sparas på noten ---------- */
 // Tonen låter så länge man håller tangenten (flera fingrar = ackord, dra över tangenterna = glissando).
-// Samma ljud som Toner (Piano/Stämpipa). Inte i medlemsläget.
+// Samma ljud som Toner (Piano/Stämpipa).
 const P = { held: new Map(), out: null, last: [] };
 function pianoSet(){ return Object.assign({ oct: 3 }, S.settings.piano || {}); }
 function pianoOctaves(){ return window.innerWidth >= 1000 ? 4 : window.innerWidth >= 700 ? 3 : 2; }
@@ -2870,6 +2958,7 @@ function updateBar(){
   const n = S.noter[V.queue[V.qi]];
   $('#vTitle').innerHTML = esc(n ? n.titel : '') + (V.queue.length > 1 ? `<small>${V.qi + 1} av ${V.queue.length}${V.listId && S.listor[V.listId] ? ' · ' + esc(S.listor[V.listId].namn) : ''}</small>` : '');
   $('#vPage').textContent = `${V.page > 0 ? V.page : '–'} / ${V.numPages || '–'}`;
+  $('#vOva').hidden = !hasMx(n);
   renderTon();
   document.querySelectorAll('#toolGrp [data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === V.tool));
   const cols = V.tool === 'hl' ? HL_COLORS : COLORS, cur = V.tool === 'hl' ? V.hlColor : V.penColor;
@@ -3008,7 +3097,7 @@ $('#vMore').onclick = () => {
 
 /* ---------- Tangentbord och pedal ---------- */
 document.addEventListener('keydown', e => {
-  if (!V.open || !$('#modal').hidden) return;
+  if (!V.open || O.open || !$('#modal').hidden) return;
   if (e.target && /input|select|textarea/i.test(e.target.tagName)) return;
   const k = e.key;
   if (['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(k)) { e.preventDefault(); go(1); }
@@ -3405,9 +3494,525 @@ stage.addEventListener('touchstart', e => { e.preventDefault(); }, { passive: fa
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => { if (V.open) e.preventDefault(); }, { passive: false }));
 stage.addEventListener('contextmenu', e => e.preventDefault());
 
+/* ---------- Öva: spelbara noter ur en MusicXML-fil ---------- */
+// Noterna ritas av Verovio (LGPL-3.0, ligger i verovio/ bredvid appen och läses in först när Öva öppnas).
+// Ljudet är appens eget: samma piano/stämpipa och samma ljudmotor (audioCtx) som Toner och Piano.
+// Filen är alltid okomprimerad MusicXML-text i lagringen (.mxl packas upp när den läggs in).
+//   hemskärmsappen: IDB kv 'mx:<not-id>' = { xml }, n.mx = filnamnet
+//   hemsidan:       Songs.musicxml, hämtas med wAsk('mx') och sparas i kv 'mx:<not-id>' = { fil, xml }
+const MX_OK = LOCAL || MEMBER;
+const hasMx = n => !!(MX_OK && n && n.mx);
+
+// Packa upp en fil ur en vanlig zip (.mxl)
+async function unzipOne(buf, want){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let e = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('Filen är skadad.');
+  const files = []; let p = dv.getUint32(e + 16, true);
+  for (let k = dv.getUint16(e + 10, true); k > 0; k--) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Filen är skadad.');
+    const nl = dv.getUint16(p + 28, true);
+    files.push({ name: dec.decode(u8.subarray(p + 46, p + 46 + nl)), method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), lo: dv.getUint32(p + 42, true) });
+    p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  }
+  const f = want(files.map(x => x.name)); const x = files.find(y => y.name === f);
+  if (!x) return null;
+  const ds = x.lo + 30 + dv.getUint16(x.lo + 26, true) + dv.getUint16(x.lo + 28, true), raw = u8.slice(ds, ds + x.size);
+  if (x.method === 0) return raw.buffer;
+  if (x.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('Den komprimerade filen kan inte öppnas här. Exportera som okomprimerad MusicXML (.musicxml) i stället.');
+  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+}
+function xmlText(buf){
+  const u = new Uint8Array(buf);
+  const enc = u[0] === 0xFF && u[1] === 0xFE ? 'utf-16le' : u[0] === 0xFE && u[1] === 0xFF ? 'utf-16be' : 'utf-8';
+  return new TextDecoder(enc).decode(buf).replace(/^\uFEFF/, '');
+}
+// .musicxml, .xml eller .mxl → MusicXML som text
+async function readMusicXml(buf){
+  const u = new Uint8Array(buf);
+  if (u[0] === 0x50 && u[1] === 0x4B) {
+    const c = await unzipOne(buf, ns => ns.find(n => n === 'META-INF/container.xml'));
+    const root = c && (xmlText(c).match(/full-path\s*=\s*["']([^"']+)["']/) || [])[1];
+    buf = await unzipOne(buf, ns => (root && ns.find(n => n === root)) || ns.find(n => /\.(musicxml|xml)$/i.test(n) && !/^META-INF/i.test(n)));
+    if (!buf) throw new Error('Filen innehåller inga noter.');
+  }
+  const t = xmlText(buf);
+  if (/<score-timewise[\s>]/.test(t)) throw new Error('Filen är sparad ”timewise”. Exportera som vanlig (partwise) MusicXML.');
+  if (!/<score-partwise[\s>]/.test(t)) throw new Error('Filen är ingen MusicXML-fil.');
+  return t;
+}
+async function getMx(id){
+  const rec = await IDB.get('kv', 'mx:' + id);
+  if (!MEMBER) { if (rec && rec.xml) return rec.xml; throw new Error('MusicXML-filen finns inte på den här enheten.'); }
+  const fil = W.mx[id];
+  if (!fil) throw new Error('Låten har ingen MusicXML-fil på hemsidan.');
+  if (rec && rec.fil === fil && rec.xml) return rec.xml;
+  let buf;
+  try { buf = await wAsk('mx', { not: id }, 60000); }
+  catch (e) { throw new Error(e && e.code === 'timeout' ? 'Kunde inte hämta noterna – ingen internetanslutning?' : (e && e.message) || 'Kunde inte hämta noterna.'); }
+  if (!(buf instanceof ArrayBuffer) || !buf.byteLength) throw new Error('Kunde inte hämta noterna.');
+  const xml = await readMusicXml(buf);
+  IDB.put('kv', 'mx:' + id, { fil, xml });
+  return xml;
+}
+
+let vrvP = null;
+function loadVerovio(){
+  if (!vrvP) vrvP = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = new URL(ROOT + 'verovio/verovio-toolkit-wasm.js', BASE).href;
+    s.onerror = () => { s.remove(); rej(new Error('Notritaren kunde inte läsas in – ingen internetanslutning?')); };
+    s.onload = () => {
+      const v = window.verovio, make = () => { try { v.enableLog(v.LOG_OFF); } catch {} try { res(new v.toolkit()); } catch (e) { rej(e); } };
+      if (v.module.calledRun) make(); else v.module.onRuntimeInitialized = make;
+    };
+    document.head.appendChild(s);
+  }).catch(e => { vrvP = null; throw e; });
+  return vrvP;
+}
+
+/* -- Modellen: alla toner med tid, längd, tonhöjd och stämma -- */
+const OV_FAMILJ = /sopran|soprano|\balt|tenor|baryton|bariton|\bbas\b|\bbass\b|\bs\d?\b|\ba\d?\b|\bt\d?\b|\bb\d?\b/i;
+const OV_KOMP = /piano|klaver|flygel|orgel|organ|keyboard|synth|gitarr|guitar|elbas|basgitarr|bass guitar|kontrabas|trum|drum|slagverk|percussion|violin|viola|cello|str[åa]k|fl[öo]jt|flute|klarinett|trumpet|sax|horn|harp|band|komp/i;
+function splitNames(name){
+  const t = name.split(/\s*[\/&+,]\s*|\s+(?:och|and)\s+/i).map(x => x.trim()).filter(Boolean);
+  if (t.length === 2) return t;
+  if (/^s\.?\s?a\.?$/i.test(name)) return ['Sopran', 'Alt'];
+  if (/^t\.?\s?b\.?$/i.test(name)) return ['Tenor', 'Bas'];
+  return /sopran|soprano|alt|tenor|bas|bariton/i.test(name) && !/\d$/.test(name) ? [name + ' 1', name + ' 2'] : [name + ' övre', name + ' undre'];
+}
+function buildScore(tk, xml){
+  if (!tk.loadData(xml)) throw new Error('Noterna kunde inte läsas ur filen.');
+  const meiTxt = tk.getMEI({ pageNo: 0 }), doc = new DOMParser().parseFromString(meiTxt, 'text/xml');
+  const xid = el => el.getAttribute('xml:id');
+  // Notsystem: namn, om det hör till ett flersystemsinstrument (piano) och om det har sångtext
+  const staves = new Map();
+  for (const d of doc.querySelectorAll('staffDef')) {
+    const n = d.getAttribute('n'); if (!n || staves.has(n)) continue;
+    const g = d.parentElement, own = [...d.children].find(c => c.localName === 'label');
+    const gl = g && g.localName === 'staffGrp' ? [...g.children].find(c => c.localName === 'label') : null;
+    // Piano: antingen namn på gruppen, eller klammer runt två rader där bara den första har namn
+    const brace = g && g.localName === 'staffGrp' && [...g.children].some(c => c.localName === 'grpSym' && c.getAttribute('symbol') === 'brace');
+    const inPart = brace || (!own && !!gl), first = brace ? g.querySelector('label') : null;
+    staves.set(n, { n, name: ((own || gl || first || {}).textContent || '').replace(/\s+/g, ' ').trim(), part: inPart ? g : d, lyrics: false, on: 0, multi: 0 });
+  }
+  const parts = new Map(); for (const s of staves.values()) { if (!parts.has(s.part)) parts.set(s.part, []); parts.get(s.part).push(s); }
+  // Toner och takter
+  const info = new Map(), measures = new Map();
+  let sig = { c: 4, u: 4 }, mi = 0;
+  const walk = doc.createTreeWalker(doc.documentElement, NodeFilter.SHOW_ELEMENT);
+  for (let el = walk.nextNode(); el; el = walk.nextNode()) {
+    const k = el.localName;
+    if (k === 'meterSig' && +el.getAttribute('count') && +el.getAttribute('unit')) sig = { c: +el.getAttribute('count'), u: +el.getAttribute('unit') };
+    else if ((k === 'scoreDef' || k === 'staffDef') && +el.getAttribute('meter.count')) sig = { c: +el.getAttribute('meter.count'), u: +el.getAttribute('meter.unit') || 4 };
+    else if (k === 'measure') {
+      measures.set(xid(el), { id: xid(el), n: el.getAttribute('n') || '', i: mi++, sig });
+      for (const st of el.children) {
+        if (st.localName !== 'staff') continue;
+        const s = staves.get(st.getAttribute('n')); if (!s) continue;
+        const layers = [...st.children].filter(c => c.localName === 'layer').map(l => [...l.getElementsByTagName('*')].filter(x => x.localName === 'note' && x.getAttribute('pname')));
+        const used = layers.filter(l => l.length);
+        used.forEach((ns, li) => ns.forEach(x => {
+          const ch = x.closest('chord'), ac = [...x.getElementsByTagName('*')].find(y => y.localName === 'accid');
+          const a = x.getAttribute('accid.ges') || (ac && (ac.getAttribute('accid.ges') || ac.getAttribute('accid'))) || x.getAttribute('accid') || '';
+          if (!s.lyrics && (x.querySelector('syl') || (ch && ch.querySelector('syl')))) s.lyrics = true;
+          info.set(xid(x), { s, li, layers: used.length, chord: ch ? xid(ch) : null, mid: xid(el), grace: !!(x.getAttribute('grace') || (ch && ch.getAttribute('grace'))),
+            letter: x.getAttribute('pname').toUpperCase(), acc: ({ s: '#', ss: '##', x: '##', f: 'b', ff: 'bb' })[a] || '' });
+        }));
+      }
+    }
+  }
+  const tieNext = new Map();
+  for (const t of doc.querySelectorAll('tie')) { const a = (t.getAttribute('startid') || '').slice(1), b = (t.getAttribute('endid') || '').slice(1); if (a && b) tieNext.set(b, a); }
+  // Tidslinjen: repriser och hus är redan utvecklade (id:n får då -rend2 osv.)
+  const base = id => id.replace(/-rend\d+$/, '');
+  const evs = [], open = new Map(), rows = [], bars = [], pitch = new Map();
+  let end = 0;
+  for (const x of tk.renderToTimemap({ includeMeasures: true, includeRests: false })) {
+    const t = x.tstamp, q = x.qstamp; end = Math.max(end, t); rows.push([t, q]);
+    const ended = new Map();
+    for (const id of x.off || []) { const e = open.get(id); if (e) { e.off = t; e.segs[e.segs.length - 1].off = t; open.delete(id); ended.set(base(id), e); } }
+    if (x.measureOn) { const m = measures.get(base(x.measureOn)); if (m) bars.push({ m, t, q }); }
+    for (const id of x.on || []) {
+      const b = base(id), nf = info.get(b); if (!nf || nf.grace) continue;
+      const from = tieNext.get(b), prev = from && ended.get(from);
+      if (prev) { prev.segs.push({ id: b, t, off: t }); open.set(id, prev); continue; } // bindebåge: samma ton klingar vidare
+      if (!pitch.has(b)) { let p = 0; try { p = tk.getMIDIValuesForElement(b).pitch || 0; } catch {} pitch.set(b, p); }
+      const midi = pitch.get(b); if (midi < 12 || midi > 120) continue;
+      const e = { t, off: t, midi, id: b, nf, segs: [{ id: b, t, off: t }], v: [] };
+      evs.push(e); open.set(id, e);
+    }
+  }
+  if (!evs.length) throw new Error('Filen innehåller inga toner.');
+  evs.sort((a, b) => a.t - b.t || b.midi - a.midi);
+  bars.forEach((b, i) => { b.end = i + 1 < bars.length ? bars[i + 1].t : end; b.qEnd = i + 1 < bars.length ? bars[i + 1].q : (rows.length ? rows[rows.length - 1][1] : b.q); });
+  // Hur ofta sjungs två toner samtidigt i systemet? Då är det två stämmor på samma rader.
+  const at = new Map();
+  for (const e of evs) { const k = e.nf.s.n + '|' + e.t; if (!at.has(k)) at.set(k, []); at.get(k).push(e); }
+  for (const l of at.values()) { const s = l[0].nf.s; s.on++; if (l.length > 1 && new Set(l.map(e => e.midi)).size > 1) s.multi++; }
+  // Stämmorna
+  const voices = [];
+  for (const g of parts.values()) {
+    const live = g.filter(s => s.on); if (!live.length) continue;
+    const nm = live[0].name, sung = live.some(s => s.lyrics) || (g.length === 1 && OV_FAMILJ.test(nm));
+    if (!sung && (g.length > 1 || OV_KOMP.test(nm))) { const v = { name: nm || 'Komp', komp: true }; voices.push(v); live.forEach(s => { s.v = [v]; }); continue; }
+    const two = live.map(s => s.multi / s.on > 0.3);
+    live.forEach((s, i) => {
+      if (live.length === 2 && two[0] && two[1]) s.v = (i ? ['Tenor', 'Bas'] : ['Sopran', 'Alt']).map(name => ({ name }));
+      else {
+        const name = (s.name || 'Stämma ' + (voices.length + 1)) + (live.length > 1 && live.every(z => z.name === live[0].name) ? (i ? ' (undre raden)' : ' (övre raden)') : '');
+        s.v = (two[i] ? splitNames(name) : [name]).map(n => ({ name: n }));
+      }
+      voices.push(...s.v);
+    });
+  }
+  const seen = new Map();
+  voices.forEach((v, i) => { v.i = i; const c = (seen.get(v.name) || 0) + 1; seen.set(v.name, c); if (c > 1) v.name += ' ' + c; });
+  const chords = new Map(); for (const e of evs) if (e.nf.chord) { const k = e.nf.chord + '|' + e.t; if (!chords.has(k)) chords.set(k, []); chords.get(k).push(e); }
+  for (const e of evs) {
+    const vs = e.nf.s.v; if (!vs) continue;
+    if (vs.length === 1) { e.v = vs; continue; }
+    if (e.nf.layers > 1) { e.v = [vs[e.nf.li ? 1 : 0]]; continue; }
+    const c = e.nf.chord ? chords.get(e.nf.chord + '|' + e.t) : null;
+    e.v = !c || c.length < 2 ? vs : [vs[e === c[0] ? 0 : 1]]; // ensam ton = båda stämmorna sjunger den
+  }
+  // Slagen (metronom och inräkning). Ofullständig första takt = upptakt, räknas bakifrån.
+  const toT = q => { let i = rows.findIndex(r => r[1] >= q - 1e-6); if (i <= 0) return rows[Math.max(0, i)][0]; const [t0, q0] = rows[i - 1], [t1, q1] = rows[i]; return q1 > q0 ? t0 + (t1 - t0) * (q - q0) / (q1 - q0) : t1; };
+  const beats = [];
+  for (const [i, b] of bars.entries()) {
+    const { c, u } = b.m.sig, step = u === 8 && c > 3 && c % 3 === 0 ? 1.5 : 4 / u, full = c * 4 / u, len = b.qEnd - b.q;
+    const start = i === 0 && len < full - 0.01 ? b.qEnd - full : b.q;
+    for (let q = start, k = 0; q < b.qEnd - 0.01; q += step, k++) if (q >= b.q - 0.01) beats.push({ t: toT(q), hard: k === 0 });
+  }
+  return { mei: doc, meiTxt, info, evs, bars, beats, voices, end, base };
+}
+
+/* -- Visning och uppspelning -- */
+const O = { open: false, id: null, tok: 0, sc: null, voice: null, pos: 0, playing: false, boxes: [], lit: new Set(), loop: null, pick: null, q: [] };
+function ovSet(){ return Object.assign({ voice: '', mix: 'stark', only: false, rate: 100, klick: false, inr: false, size: window.innerWidth < 640 ? 0.85 : 1 }, S.settings.ova || {}); }
+function ovSave(p){ S.settings.ova = { ...(S.settings.ova || {}), ...p }; IDB.put('kv', 'settings', S.settings); }
+const ovEvs = () => O.voice ? O.sc.evs.filter(e => e.v.includes(O.voice)) : O.sc.evs;
+const ovName = e => { const nf = e.nf, sp = nf.letter + nf.acc, w = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[nf.letter] + ({ '#': 1, '##': 2, b: -1, bb: -2 }[nf.acc] || 0); return (((w % 12) + 12) % 12) === e.midi % 12 ? sp + Math.floor((e.midi - w) / 12 - 1) : tonName(e.midi); };
+
+function ovMsg(t){ const m = $('#ovMsg'); m.textContent = t || ''; m.hidden = !t; }
+async function openOva(id){
+  const n = S.noter[id]; if (!hasMx(n)) return;
+  const tok = ++O.tok;
+  mStop(); tonStop(); $('#ton').hidden = true; $('#metro').hidden = true; if (!$('#piano').hidden) openPiano(false);
+  Object.assign(O, { open: true, id, sc: null, voice: null, pos: 0, loop: null, pick: null });
+  $('#ova').hidden = false; $('#ovTitle').textContent = n.titel; $('#ovSvg').replaceChildren(); $('#ovMarks').replaceChildren(); $('#ovCur').hidden = true;
+  $('#ovNow').textContent = '–'; $('#ova').classList.add('wait'); ovMsg('Förbereder noterna…');
+  audioCtx(); // trycket som öppnar får starta ljudet på iPad
+  try {
+    const [xml, tk] = await Promise.all([getMx(id), loadVerovio()]);
+    if (tok !== O.tok) return;
+    O.tk = tk; tk.setOptions(ovOptions());
+    await sleep(30); // låt texten visas innan det tunga arbetet
+    if (tok !== O.tok) return;
+    O.sc = buildScore(tk, xml);
+    const want = fold(ovSet().voice), vs = O.sc.voices;
+    O.voice = want ? vs.find(v => fold(v.name) === want) || vs.find(v => !v.komp && fold(v.name).startsWith(want)) || vs.find(v => !v.komp && want.startsWith(fold(v.name))) || null : null;
+    ovDraw(true);
+    $('#ova').classList.remove('wait'); ovMsg(''); ovUi();
+    if (PIANO_OK && tonSet().ljud === 'piano') { const c = audioCtx(); if (c) pianoLoad(c, O.sc.evs.map(e => e.midi)).catch(() => {}); }
+  } catch (e) { if (tok === O.tok) { console.warn('Öva', e); ovMsg(e && e.message || 'Noterna kunde inte visas.'); } }
+}
+function closeOva(){
+  ovStop(); O.tok++; O.open = false; O.sc = null; O.boxes = []; O.lit.clear();
+  $('#ova').hidden = true; $('#ovSvg').replaceChildren();
+}
+function ovOptions(){
+  const scale = Math.round(40 * ovSet().size), w = Math.max(280, $('#ovScroll').clientWidth - 16);
+  return { scale, pageWidth: Math.round(w * 100 / scale), pageHeight: 60000, adjustPageHeight: true, breaks: 'auto', footer: 'none', header: 'none', svgViewBox: false,
+    pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 40, pageMarginBottom: 60, spacingSystem: 10, mnumInterval: 1 };
+}
+// reload = läs in noterna i ritaren igen (annan stämma eller vy), annars bara ny bredd/storlek
+function ovDraw(reload){
+  const sc = O.sc, tk = O.tk; if (!sc) return;
+  tk.setOptions(ovOptions());
+  if (reload) {
+    let txt = sc.meiTxt;
+    if (O.voice && ovSet().only) {
+      // Bara min stämma: ta bort de andra notsystemen ur noterna (tonernas id:n är desamma)
+      const keep = [...new Set(sc.evs.filter(e => e.v.includes(O.voice)).map(e => e.nf.s.n))], d = sc.mei.cloneNode(true);
+      for (const el of [...d.querySelectorAll('staff, staffDef')]) if (el.getAttribute('n') && !keep.includes(el.getAttribute('n'))) el.remove();
+      for (const g of [...d.querySelectorAll('staffGrp')].reverse()) if (!g.querySelector('staffDef')) g.remove();
+      for (const el of [...d.querySelectorAll('measure > [staff]')]) {
+        const st = el.getAttribute('staff').split(' ');
+        if (st.some(x => keep.includes(x))) continue;
+        if (/^(tempo|dir|repeatMark|reh)$/.test(el.localName)) el.setAttribute('staff', keep[0]); else el.remove();
+      }
+      // bågar m.m. som pekar på borttagna toner
+      const ids = new Set([...d.getElementsByTagName('*')].map(x => x.getAttribute('xml:id')).filter(Boolean));
+      for (const el of [...d.querySelectorAll('[startid], [endid]')]) for (const a of ['startid', 'endid']) { const v = el.getAttribute(a); if (v && !ids.has(v.slice(1))) { el.remove(); break; } }
+      txt = new XMLSerializer().serializeToString(d);
+    }
+    tk.loadData(txt);
+  } else tk.redoLayout();
+  let html = ''; for (let p = 1, k = tk.getPageCount(); p <= k; p++) html += tk.renderToSVG(p);
+  $('#ovSvg').innerHTML = html; O.lit.clear();
+  if (O.voice && !ovSet().only) for (const e of ovEvs()) for (const s of e.segs) { const el = document.getElementById(s.id); if (el) el.classList.add('min'); }
+  // Var tonerna och takterna ligger (för tryck, markör och rullning)
+  const o = $('#ovSvg').getBoundingClientRect(), box = r => ({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
+  O.boxes = [...$('#ovSvg').querySelectorAll('g.note')].map(el => ({ id: el.id, ...box((el.querySelector('.notehead') || el).getBoundingClientRect()) }));
+  O.noteBox = new Map(O.boxes.map(b => [b.id, b]));
+  O.sys = [...$('#ovSvg').querySelectorAll('g.system')].map(el => ({ el, ...box(el.getBoundingClientRect()) }));
+  O.barBox = new Map();
+  for (const s of O.sys) for (const el of s.el.querySelectorAll('g.measure')) {
+    const st = [...el.querySelectorAll(':scope > g.staff')].map(x => [...x.children].filter(c => c.localName === 'path').map(c => c.getBoundingClientRect())).flat();
+    const r = st.length ? { left: Math.min(...st.map(a => a.left)), right: Math.max(...st.map(a => a.right)), top: Math.min(...st.map(a => a.top)), bottom: Math.max(...st.map(a => a.bottom)) } : el.getBoundingClientRect();
+    O.barBox.set(el.id, { x: r.left - o.left, y: r.top - o.top, w: r.right - r.left, h: r.bottom - r.top, sys: s });
+  }
+  ovMarks(); ovPlace(O.pos, false);
+}
+function ovMarks(){
+  const L = O.loop, p = O.pick && O.pick.a != null ? { a: O.pick.a, b: O.pick.a } : null, r = L || p, el = $('#ovMarks');
+  if (!r || !O.sc) { el.replaceChildren(); return; }
+  const ids = new Set(O.sc.bars.slice(r.a, r.b + 1).map(b => b.m.id));
+  el.innerHTML = [...ids].map(id => O.barBox.get(id)).filter(Boolean).map(b => `<i style="left:${b.x}px;top:${b.y - 8}px;width:${b.w}px;height:${b.h + 16}px"></i>`).join('');
+}
+const ovBarAt = t => { const b = O.sc.bars; let lo = 0, hi = b.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (b[m].t <= t + 1) lo = m; else hi = m - 1; } return lo; };
+// Tänd tonerna som ljuder vid tiden t
+function ovLight(ids){
+  for (const id of O.lit) if (!ids.has(id)) { const el = document.getElementById(id); if (el) el.classList.remove('on'); }
+  for (const id of ids) if (!O.lit.has(id)) { const el = document.getElementById(id); if (el) el.classList.add('on'); }
+  O.lit = ids;
+}
+// Flytta markören till tiden t och rulla så att raden syns
+function ovPlace(t, smooth = true){
+  O.pos = t; if (!O.sc) return;
+  const bar = O.sc.bars[ovBarAt(t)], bb = bar && O.barBox.get(bar.m.id), cur = $('#ovCur');
+  if (!bb) { cur.hidden = true; return; }
+  const here = O.sc.evs.filter(e => e.segs.some(s => Math.abs(s.t - t) < 2)).flatMap(e => e.segs.filter(s => Math.abs(s.t - t) < 2)).map(s => O.noteBox.get(s.id)).filter(Boolean);
+  const x = here.length ? Math.min(...here.map(b => b.x)) - 4 : bb.x;
+  cur.hidden = false; cur.style.transform = `translate(${x}px,${bb.y - 14}px)`; cur.style.height = (bb.h + 28) + 'px';
+  $('#ovBar').textContent = bar.m.n === '0' ? 'Upptakt' : bar.m.n ? 'Takt ' + bar.m.n : '';
+  const sc = $('#ovScroll'), top = $('#ovSvg').offsetTop + bb.y - 30, bot = $('#ovSvg').offsetTop + bb.y + bb.h + 40;
+  if (top < sc.scrollTop || bot > sc.scrollTop + sc.clientHeight) sc.scrollTo({ top: Math.max(0, top - 20), behavior: smooth ? 'smooth' : 'auto' });
+}
+function ovNowTxt(list){
+  if (!list.length) return '–';
+  const u = [...new Map(list.map(e => [e.midi, e])).values()].sort((a, b) => b.midi - a.midi);
+  return u.slice(0, 6).map(ovName).join(' · ') + (u.length > 6 ? ' …' : '');
+}
+const ovStep = () => { const m = new Map(); for (const e of ovEvs()) { if (!m.has(e.t)) m.set(e.t, []); m.get(e.t).push(e); } return [...m.entries()].sort((a, b) => a[0] - b[0]); };
+// Spela en eller flera toner fristående (tryck på en ton, stega)
+async function ovSound(list){
+  const ctx = audioCtx(); if (!ctx) return;
+  const tok = O.one = (O.one || 0) + 1, midis = [...new Set(list.map(e => e.midi))];
+  const piano = PIANO_OK && tonSet().ljud === 'piano' && await pianoLoad(ctx, midis).then(() => true, () => false);
+  if (tok !== O.one || O.playing) return;
+  if (O.oneOut) { const g = O.oneOut; try { g.gain.setTargetAtTime(0, g.context.currentTime, 0.03); } catch {} }
+  const g = O.oneOut = ctx.createGain(); g.connect(pianoOut(ctx));
+  for (const m of midis) (piano ? pianoVoice : tonVoice)(ctx, g, m, ctx.currentTime + 0.01, 1.4, (piano ? 0.95 : 0.34) / Math.sqrt(midis.length));
+}
+function ovShow(t, list){ // stå still på en ton: markera, visa namnet
+  ovPlace(t); ovLight(new Set(list.map(e => (e.segs.find(s => Math.abs(s.t - t) < 2) || e.segs[0]).id)));
+  $('#ovNow').textContent = ovNowTxt(list);
+}
+function ovMove(d){
+  if (!O.sc) return;
+  if (O.playing) ovStop();
+  const st = ovStep(); if (!st.length) return;
+  // Första trycket efter att noterna öppnats: börja på första tonen
+  let i = d > 0 ? st.findIndex(s => s[0] > O.pos + 1 || (!O.lit.size && s[0] >= O.pos - 1)) : -1;
+  if (d < 0) for (let k = st.length - 1; k >= 0; k--) if (st[k][0] < O.pos - 1) { i = k; break; }
+  if (i < 0) return;
+  ovShow(st[i][0], st[i][1]); ovSound(st[i][1]);
+}
+async function ovPlay(){
+  if (!O.sc || O.playing) return;
+  const ctx = audioCtx(); if (!ctx) return;
+  const set = ovSet(), tok = O.playTok = (O.playTok || 0) + 1, L = O.loop;
+  let piano = PIANO_OK && tonSet().ljud === 'piano';
+  O.playing = true; ovUi();
+  if (piano) { try { await pianoLoad(ctx, O.sc.evs.map(e => e.midi)); } catch { piano = false; toastLibOv('Pianoljudet kunde inte läsas – stämpipan används'); } if (tok !== O.playTok || !O.playing) return; }
+  const from0 = L ? O.sc.bars[L.a].t : 0, to = L ? O.sc.bars[L.b].end : O.sc.end;
+  let from = O.pos; if (from < from0 - 1 || from >= to - 5) from = from0;
+  const out = ctx.createGain(); out.gain.value = 0.9; O.out = out;
+  try { const c = ctx.createDynamicsCompressor(); c.threshold.value = -12; c.knee.value = 8; c.ratio.value = 6; out.connect(c); c.connect(ctx.destination); } catch { out.connect(ctx.destination); }
+  O.me = ctx.createGain(); O.rest = ctx.createGain(); O.me.connect(out); O.rest.connect(out); ovMix();
+  const rate = set.rate / 100, P0 = O.p = { ctx, rate, piano, from, base: ctx.currentTime + 0.12, loopFrom: from0, to, ei: 0, bi: 0, clickOut: out };
+  if (set.inr) {
+    // Inräkning: en takt klick i låtens tempo
+    const b = O.sc.bars[ovBarAt(from)], bt = O.sc.beats.filter(x => x.t >= b.t - 1 && x.t < b.end - 1);
+    const next = O.sc.beats.findIndex(x => x.t >= from - 1), a = O.sc.beats[Math.max(0, next)], c2 = O.sc.beats[Math.max(0, next) + 1];
+    const gap = a && c2 ? (c2.t - a.t) / 1000 / rate : 0.6 / rate, { c, u } = b.m.sig, k = Math.max(2, bt.length, u === 8 && c > 3 && c % 3 === 0 ? c / 3 : c);
+    for (let i = 0; i < k; i++) ovClick(P0, P0.base + i * gap, i === 0);
+    P0.base += k * gap;
+  }
+  P0.ei = O.sc.evs.findIndex(e => e.t >= from - 1); if (P0.ei < 0) P0.ei = O.sc.evs.length;
+  P0.bi = O.sc.beats.findIndex(x => x.t >= from - 1); if (P0.bi < 0) P0.bi = O.sc.beats.length;
+  O.q = []; O.lastCt = -1; O.lastP = performance.now(); ovLight(new Set()); O.sound = new Map();
+  clearInterval(O.timer); O.timer = setInterval(ovSched, 40); ovSched();
+  cancelAnimationFrame(O.raf); O.raf = requestAnimationFrame(ovFrame);
+}
+function ovClick(p, t, hard){
+  const o = p.ctx.createOscillator(), g = p.ctx.createGain();
+  o.type = 'square'; o.frequency.value = hard ? 1760 : 1100;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(hard ? 0.35 : 0.2, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+  o.connect(g); g.connect(p.clickOut); o.start(t); o.stop(t + 0.06);
+}
+function ovSched(){
+  const p = O.p; if (!O.playing || !p) return;
+  const now = p.ctx.currentTime;
+  // iPadOS kan stänga av ljudet: stanna i stället för att stå och hänga
+  if (now !== O.lastCt) { O.lastCt = now; O.lastP = performance.now(); }
+  else if (performance.now() - O.lastP > 1500) { M.stuck = true; ovStop(); toastLibOv('Ljudet stängdes av – tryck på ▶ igen'); return; }
+  const at = t => p.base + (t - p.from) / 1000 / p.rate, lim = now + 0.35;
+  for (let guard = 0; guard < 50; guard++) {
+    const evs = O.sc.evs, bts = O.sc.beats;
+    while (p.ei < evs.length && evs[p.ei].t < p.to - 1 && at(evs[p.ei].t) < lim) {
+      const e = evs[p.ei++], t = at(e.t), dur = Math.max(0.08, (Math.min(e.off, p.to) - e.t) / 1000 / p.rate * 0.97), mine = O.voice && e.v.includes(O.voice);
+      if (t > now - 0.05) (p.piano ? pianoVoice : tonVoice)(p.ctx, mine ? O.me : O.rest, e.midi, Math.max(t, now), dur, p.piano ? 0.6 : 0.2);
+      for (const s of e.segs) if (s.t < p.to - 1) O.q.push({ at: at(s.t), end: at(Math.min(s.off, p.to)), t: s.t, id: s.id, e });
+    }
+    while (p.bi < bts.length && bts[p.bi].t < p.to - 1 && at(bts[p.bi].t) < lim) { const b = bts[p.bi++]; if (ovSet().klick && at(b.t) >= now) ovClick(p, at(b.t), b.hard); }
+    if (at(p.to) >= lim) return;
+    if (!O.loop) { p.done = at(p.to); return; }
+    // Upprepa: nästa varv börjar där det här slutar
+    p.base = at(p.to); p.from = p.loopFrom;
+    p.ei = evs.findIndex(e => e.t >= p.from - 1); p.bi = bts.findIndex(b => b.t >= p.from - 1); if (p.bi < 0) p.bi = bts.length;
+  }
+}
+function ovFrame(){
+  const p = O.p; if (!O.playing || !p) return;
+  const now = p.ctx.currentTime - Math.min(0.2, p.ctx.outputLatency || 0);
+  O.q = O.q.filter(x => x.end > now - 0.02);
+  const act = O.q.filter(x => x.at <= now && x.end > now);
+  const vis = O.voice ? act.filter(x => x.e.v.includes(O.voice)) : act;
+  const key = act.map(x => x.id).join();
+  if (key !== O.key) {
+    O.key = key; ovLight(new Set(act.map(x => x.id)));
+    if (act.length) { const t = act.reduce((a, x) => x.at > a.at ? x : a).t; ovPlace(t); $('#ovNow').textContent = ovNowTxt(vis.map(x => x.e)); }
+  }
+  if (p.done && now >= p.done) { ovStop(); ovPlace(0); return; }
+  O.raf = requestAnimationFrame(ovFrame);
+}
+function ovStop(){
+  O.playTok = (O.playTok || 0) + 1; const was = O.playing;
+  O.playing = false; clearInterval(O.timer); cancelAnimationFrame(O.raf); O.key = null; O.q = [];
+  if (O.out) { const g = O.out; try { g.gain.setTargetAtTime(0, g.context.currentTime, 0.02); } catch {} setTimeout(() => { try { g.disconnect(); } catch {} }, 250); O.out = null; }
+  O.p = null; if (was) ovUi();
+}
+function ovRestart(){ if (O.playing) { ovStop(); ovPlay(); } }
+function ovMix(){
+  if (!O.me || !O.out) return;
+  const m = O.voice ? ovSet().mix : 'alla', set = (g, v) => { try { g.gain.setTargetAtTime(v, g.context.currentTime, 0.03); } catch {} };
+  set(O.me, m === 'utan' ? 0 : m === 'stark' ? 1.25 : 1); set(O.rest, m === 'bara' ? 0 : m === 'stark' ? 0.28 : 1);
+}
+let ovToastT = null;
+function toastLibOv(t){ const el = $('#ovToast'); el.textContent = t; el.classList.add('show'); clearTimeout(ovToastT); ovToastT = setTimeout(() => el.classList.remove('show'), 2600); }
+function ovUi(){
+  const set = ovSet(), sc = O.sc;
+  const pl = $('#ovPlay'); pl.textContent = O.playing ? '❚❚' : '▶'; pl.classList.toggle('on', O.playing); pl.setAttribute('aria-label', O.playing ? 'Pausa' : 'Spela');
+  if (sc) $('#ovVoice').innerHTML = `<option value="">Alla stämmor</option>` + sc.voices.map((v, i) => `<option value="${i}"${v === O.voice ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
+  $('#ovMine').hidden = !O.voice;
+  document.querySelectorAll('#ovMix [data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === set.mix));
+  $('#ovOnly').setAttribute('aria-pressed', !!set.only);
+  $('#ovRate').value = set.rate; $('#ovRateTxt').textContent = set.rate + ' %';
+  $('#ovKlick').setAttribute('aria-pressed', !!set.klick); $('#ovInr').setAttribute('aria-pressed', !!set.inr);
+  const lb = $('#ovLoop'), L = O.loop; lb.setAttribute('aria-pressed', !!(L || O.pick));
+  lb.textContent = L ? `⟲ Takt ${sc.bars[L.a].m.n}${sc.bars[L.b].m.n !== sc.bars[L.a].m.n ? '–' + sc.bars[L.b].m.n : ''} ✕` : O.pick ? '⟲ Avbryt' : '⟲ Repetera';
+  $('#ovLjud').value = tonSet().ljud; $('#ovLjudLab').hidden = !PIANO_OK;
+}
+$('#ovClose').onclick = closeOva;
+$('#ovPlay').onclick = () => { if (O.playing) ovStop(); else ovPlay(); };
+$('#ovStart').onclick = () => { if (!O.sc) return; const on = O.playing; if (on) ovStop(); ovLight(new Set()); $('#ovNow').textContent = '–'; ovPlace(O.loop ? O.sc.bars[O.loop.a].t : 0); if (on) ovPlay(); };
+$('#ovPrev').onclick = () => ovMove(-1);
+$('#ovNext').onclick = () => ovMove(1);
+$('#ovVoice').onchange = e => { if (!O.sc) return; const v = e.target.value === '' ? null : O.sc.voices[+e.target.value]; O.voice = v; ovSave({ voice: v ? v.name : '' }); ovKeep(() => ovDraw(ovSet().only)); ovUi(); ovMix(); if (!O.playing && O.lit.size) $('#ovNow').textContent = ovNowTxt(ovEvs().filter(x => x.segs.some(s => Math.abs(s.t - O.pos) < 2))); ovRestart(); };
+$('#ovOnly').onclick = () => { if (!O.sc) return; ovSave({ only: !ovSet().only }); ovKeep(() => ovDraw(true)); ovUi(); };
+document.querySelectorAll('#ovMix [data-m]').forEach(b => b.onclick = () => { ovSave({ mix: b.dataset.m }); ovUi(); ovMix(); });
+$('#ovRate').oninput = e => { $('#ovRateTxt').textContent = e.target.value + ' %'; };
+$('#ovRate').onchange = e => { ovSave({ rate: Math.max(30, Math.min(130, +e.target.value || 100)) }); ovUi(); ovRestart(); };
+$('#ovKlick').onclick = () => { ovSave({ klick: !ovSet().klick }); ovUi(); };
+$('#ovInr').onclick = () => { ovSave({ inr: !ovSet().inr }); ovUi(); };
+$('#ovLjud').onchange = e => { tonSave({ ljud: e.target.value }); PIANO.failed = false; ovRestart(); };
+$('#ovSmall').onclick = () => { ovSave({ size: Math.max(0.6, Math.round((ovSet().size - 0.15) * 100) / 100) }); ovKeep(() => ovDraw(false)); };
+$('#ovBig').onclick = () => { ovSave({ size: Math.min(2, Math.round((ovSet().size + 0.15) * 100) / 100) }); ovKeep(() => ovDraw(false)); };
+$('#ovLoop').onclick = () => {
+  if (!O.sc) return;
+  if (O.loop || O.pick) { O.loop = null; O.pick = null; ovMarks(); ovUi(); ovRestart(); return; }
+  O.pick = { a: null }; ovUi(); toastLibOv('Tryck på första takten');
+};
+// Rita om utan att tappa var man är: lysande toner tänds igen
+function ovKeep(fn){ const lit = new Set(O.lit); fn(); ovLight(lit); }
+$('#ovScroll').addEventListener('click', e => {
+  if (!O.sc) return;
+  const o = $('#ovSvg').getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top;
+  if (O.pick) {
+    const hit = [...O.barBox.entries()].find(([, b]) => x >= b.x && x <= b.x + b.w && y >= b.y - 30 && y <= b.y + b.h + 30); if (!hit) return;
+    const bars = O.sc.bars;
+    if (O.pick.a == null) { O.pick.a = bars.findIndex(b => b.m.id === hit[0]); ovMarks(); toastLibOv('Tryck på sista takten'); return; }
+    let a = O.pick.a, b = bars.findIndex((z, i) => i >= a && z.m.id === hit[0]);
+    if (b < 0) { b = a; a = bars.findIndex(z => z.m.id === hit[0]); }
+    O.pick = null; O.loop = { a, b }; ovMarks(); ovUi(); ovLight(new Set()); ovPlace(bars[a].t); ovRestart(); return;
+  }
+  let best = null, bd = 34;
+  for (const b of O.boxes) { const d = Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h)); if (d < bd) { bd = d; best = b; } }
+  if (!best) return;
+  // Samma not kan spelas flera gånger (repris): ta den gång som ligger närmast där man är
+  let ev = null, seg = null;
+  for (const c of O.sc.evs) for (const s of c.segs) if (s.id === best.id && (!seg || Math.abs(s.t - O.pos) < Math.abs(seg.t - O.pos))) { ev = c; seg = s; }
+  if (!ev) return;
+  if (O.playing) { ovStop(); O.pos = seg.t; ovPlay(); return; }
+  ovShow(seg.t, [ev]); ovSound([ev]);
+  if (!O.voice) $('#ovNow').textContent = `${ovName(ev)} · ${ev.v.map(v => v.name).join(' + ')}`;
+});
+document.addEventListener('keydown', e => {
+  if (!O.open || !$('#modal').hidden || /input|select|textarea/i.test(e.target.tagName || '')) return;
+  if (e.key === ' ') { e.preventDefault(); $('#ovPlay').onclick(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); ovMove(1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); ovMove(-1); }
+  else if (e.key === 'Escape') closeOva();
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && O.playing) ovStop(); });
+let ovRsT = null, ovW = 0;
+window.addEventListener('resize', () => { if (!O.open) return; clearTimeout(ovRsT); ovRsT = setTimeout(() => { const w = $('#ovScroll').clientWidth; if (O.sc && w !== ovW) { ovW = w; ovKeep(() => ovDraw(false)); } }, 250); });
+$('#vOva').onclick = () => openOva(V.queue[V.qi]);
+
+/* -- Lägg in MusicXML i hemskärmsappen -- */
+$('#mxBtn').onclick = () => { S.mxTarget = null; $('#mxIn').click(); };
+function mxGuess(name){
+  const t = name.replace(/\.(musicxml|mxl|xml)$/i, '').replace(/[_]+/g, ' ').trim(), all = Object.values(S.noter), f = fold(t), k = verKey(splitVersion(t).base);
+  const newest = l => l.sort((a, b) => (b.skapad || 0) - (a.skapad || 0))[0];
+  return newest(all.filter(n => fold(n.titel) === f)) || newest(all.filter(n => verKey(splitVersion(n.titel).base) === k)) || null;
+}
+$('#mxIn').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  const target = S.mxTarget && S.noter[S.mxTarget] ? S.mxTarget : null; S.mxTarget = null;
+  openModal(`<h2>Lägg till MusicXML</h2><p>Läser filerna…</p>`);
+  const rows = [];
+  for (const f of files) {
+    const r = { f, xml: '', fel: '', id: '' };
+    try {
+      if (/\.(mscz|mscx|sib|musx|dorico)$/i.test(f.name)) throw new Error('Öppna filen i notprogrammet och exportera som MusicXML.');
+      r.xml = await readMusicXml(await f.arrayBuffer());
+      r.id = target || (mxGuess(f.name) || {}).id || '';
+    } catch (err) { r.fel = err && err.message || 'Kunde inte läsas.'; }
+    rows.push(r);
+  }
+  const notes = Object.values(S.noter).sort((a, b) => collator.compare(a.titel, b.titel));
+  openModal(`<h2>Lägg till MusicXML</h2><p style="font-size:14px;color:var(--muted)">Varje fil kopplas till en not i biblioteket. Där dyker knappen ▶ Öva upp.</p>
+    <div class="list">${rows.map((r, i) => `<div style="padding:10px 14px;border-bottom:1px solid var(--line)"><div style="font-weight:600">${esc(r.f.name)}</div>` +
+      (r.fel ? `<div style="color:var(--err);font-size:14px">${esc(r.fel)}</div>` : `<label class="field" style="margin-top:6px"><select data-mxr="${i}"><option value="">Hoppa över${r.id ? '' : ' – hittade ingen not med samma titel'}</option>${notes.map(n => `<option value="${esc(n.id)}"${n.id === r.id ? ' selected' : ''}>${esc(n.titel)}${n.mx ? ' (ersätter)' : ''}</option>`).join('')}</select></label>`) + `</div>`).join('')}</div>
+    <div class="actions"><button class="btn" id="mxNo">Avbryt</button><button class="btn primary" id="mxOk"${rows.every(r => r.fel) ? ' disabled' : ''}>Lägg till</button></div>`);
+  $('#mxNo').onclick = closeModal;
+  $('#mxOk').onclick = async () => {
+    let k = 0, fel = 0;
+    for (const s of document.querySelectorAll('[data-mxr]')) {
+      const r = rows[+s.dataset.mxr], n = S.noter[s.value]; if (!n) continue;
+      if (await IDB.put('kv', 'mx:' + n.id, { xml: r.xml })) { n.mx = r.f.name.slice(0, 200); writeNot(n.id); k++; } else fel++;
+    }
+    closeModal(); render(); if (V.open) updateBar();
+    toast2(fel ? `${fel} ${fel === 1 ? 'fil' : 'filer'} kunde inte sparas – är lagringen full?` : `${k} ${k === 1 ? 'fil' : 'filer'} tillagda`);
+  };
+};
+
 /* ---------- Medlemsläget: bara det medlemmen ska kunna ---------- */
 function setupMemberUi(){
-  for (const s of ['#addBtn', '#tabVer', '#selBtn', '#fsBtn', '#newListBtn', '#newFolderBtn', '#korFoldersBtn', '#vTon', '#vPiano', '#pianoBtn']) $(s).hidden = true;
+  for (const s of ['#addBtn', '#tabVer', '#selBtn', '#fsBtn', '#newListBtn', '#newFolderBtn', '#korFoldersBtn']) $(s).hidden = true;
   const back = document.createElement('button');
   back.className = 'btn'; back.id = 'backBtn'; back.textContent = '‹ Tillbaka'; back.title = 'Tillbaka till låtsidan';
   back.onclick = closeMember;
@@ -3447,7 +4052,7 @@ function setupMemberUi(){
       renderStatus();
     }
   } catch {}
-  if (LOCAL) { $('#fsBtn').hidden = true; setupServiceWorker(); }
+  if (LOCAL) { $('#fsBtn').hidden = true; $('#mxBtn').hidden = false; setupServiceWorker(); }
   connect();
 })();
 </script>
