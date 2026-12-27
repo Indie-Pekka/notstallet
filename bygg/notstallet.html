@@ -2210,7 +2210,10 @@ async function renderPageCanvas(doc, id, pageNo){
   const page = await doc.getPage(pageNo);
   const vp1 = page.getViewport({ scale: 1 });
   const { W, H } = stageSize();
-  const s = ((W > H && S.settings.fillWidth) ? W / vp1.width : Math.min(W / vp1.width, H / vp1.height)) * V.zoom;
+  const whole = Math.min(W / vp1.width, H / vp1.height);
+  let s = ((W > H && S.settings.fillWidth) ? W / vp1.width : whole) * V.zoom;
+  // Spelraden öppen: aldrig större än att låtens högsta system (alla stämmor) ryms på höjden. Samma storlek genom hela låten.
+  if (O.pv && O.id === id && O.sysH) s = Math.max(whole, Math.min(s, (H - 2) / O.sysH));
   const w = Math.max(1, Math.floor(vp1.width * s)), h = Math.max(1, Math.floor(vp1.height * s));
   let dpr = Math.min(window.devicePixelRatio || 1, 3);
   const maxPx = 12e6; if (w * h * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (w * h));
@@ -3762,7 +3765,7 @@ function buildScore(tk, xml){
 }
 
 /* -- Visning och uppspelning -- */
-const O = { mode: 'ova', pv: false, map: null, cur: null, open: false, id: null, tok: 0, sc: null, voice: null, pos: 0, playing: false, boxes: [], lit: new Set(), loop: null, pick: null, q: [] };
+const O = { skips: new Map(), fit: 1, sysH: 0, mode: 'ova', pv: false, map: null, cur: null, open: false, id: null, tok: 0, sc: null, voice: null, pos: 0, playing: false, boxes: [], lit: new Set(), loop: null, pick: null, q: [] };
 function ovSet(){ return Object.assign({ voice: '', mix: 'stark', only: false, rate: 100, klick: false, inr: false, size: window.innerWidth < 640 ? 0.85 : 1 }, S.settings.ova || {}); }
 function ovSave(p){ S.settings.ova = { ...(S.settings.ova || {}), ...p }; IDB.put('kv', 'settings', S.settings); }
 // Bandet/pianot hörs bara när man har slagit på det (eller valt det som stämma, eller när filen inte har något annat)
@@ -3789,7 +3792,8 @@ async function openOva(id){
     await sleep(30); // låt texten visas innan det tunga arbetet
     if (tok !== O.tok) return;
     O.sc = buildScore(tk, xml);
-    const want = fold(ovSet().voice), vs = O.sc.voices;
+    const sk = O.skips.get(id); if (sk) for (const v of O.sc.voices) { const st = O.sc.evs.filter(e => e.v.includes(v)).map(e => e.nf.s.n); if (st.length && st.every(x => sk.has(x))) v.komp = v.dold = true; }
+    const want = fold(ovSet().voice), vs = ovPick();
     O.voice = want ? vs.find(v => fold(v.name) === want) || vs.find(v => !v.komp && fold(v.name).startsWith(want)) || vs.find(v => !v.komp && want.startsWith(fold(v.name))) || null : null;
     ovDraw(true);
     $('#ova').classList.remove('wait'); ovMsg(''); ovUi();
@@ -3801,19 +3805,21 @@ function closeOva(){
   $('#ova').hidden = true; $('#ovSvg').replaceChildren();
 }
 function ovOptions(){
-  const scale = Math.round(40 * ovSet().size), w = Math.max(280, $('#ovScroll').clientWidth - 16);
+  const scale = Math.max(10, Math.round(40 * ovSet().size * O.fit)), w = Math.max(280, $('#ovScroll').clientWidth - 16);
   return { scale, pageWidth: Math.round(w * 100 / scale), pageHeight: 60000, adjustPageHeight: true, breaks: 'auto', footer: 'none', header: 'none', svgViewBox: false,
     pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 40, pageMarginBottom: 60, spacingSystem: 10, mnumInterval: 1 };
 }
 // reload = läs in noterna i ritaren igen (annan stämma eller vy), annars bara ny bredd/storlek
 function ovDraw(reload){
   const sc = O.sc, tk = O.tk; if (!sc) return;
-  tk.setOptions(ovOptions());
+  O.fit = 1; tk.setOptions(ovOptions());
   if (reload) {
     let txt = sc.meiTxt;
-    if (O.voice && ovSet().only) {
-      // Bara min stämma: ta bort de andra notsystemen ur noterna (tonernas id:n är desamma)
-      const keep = [...new Set(sc.evs.filter(e => e.v.includes(O.voice)).map(e => e.nf.s.n))], d = sc.mei.cloneNode(true);
+    const vis = new Set(sc.evs.filter(e => !e.v.length || !e.v.every(v => v.dold)).map(e => e.nf.s.n)), only = O.voice && ovSet().only;
+    const gone = new Set(sc.evs.filter(e => !vis.has(e.nf.s.n)).map(e => e.nf.s.n));
+    if (only || gone.size) {
+      // Bara min stämma, och aldrig de dolda: ta bort de andra notsystemen ur noterna (tonernas id:n är desamma)
+      const d = sc.mei.cloneNode(true), keep = only ? [...new Set(sc.evs.filter(e => e.v.includes(O.voice)).map(e => e.nf.s.n))] : [...new Set([...d.querySelectorAll('staffDef')].map(x => x.getAttribute('n')))].filter(n => n && !gone.has(n) && !sc.hidden.has(n));
       for (const el of [...d.querySelectorAll('staff, staffDef')]) if (el.getAttribute('n') && !keep.includes(el.getAttribute('n'))) el.remove();
       for (const g of [...d.querySelectorAll('staffGrp')].reverse()) if (!g.querySelector('staffDef')) g.remove();
       for (const el of [...d.querySelectorAll('measure > [staff]')]) {
@@ -3828,8 +3834,14 @@ function ovDraw(reload){
     }
     tk.loadData(txt);
   } else tk.redoLayout();
-  let html = ''; for (let p = 1, k = tk.getPageCount(); p <= k; p++) html += tk.renderToSVG(p);
-  $('#ovSvg').innerHTML = html; O.lit.clear();
+  const put = () => { let html = ''; for (let p = 1, k = tk.getPageCount(); p <= k; p++) html += tk.renderToSVG(p); $('#ovSvg').innerHTML = html; };
+  put(); O.lit.clear();
+  // Är ett system högre än rutan? Förminska så att alla stämmor syns samtidigt.
+  const room = $('#ovScroll').clientHeight - 30;
+  for (let k = 0; k < 3; k++) {
+    const hi = Math.max(0, ...[...$('#ovSvg').querySelectorAll('g.system')].map(e => e.getBoundingClientRect().height)); if (hi <= room || O.fit <= 0.3) break;
+    O.fit = Math.max(0.3, O.fit * room / hi * 0.97); tk.setOptions(ovOptions()); tk.redoLayout(); put();
+  }
   if (O.voice && !ovSet().only) for (const e of ovEvs()) for (const s of e.segs) { const el = document.getElementById(s.id); if (el) el.classList.add('min'); }
   // Var tonerna och takterna ligger (för tryck, markör och rullning)
   const o = $('#ovSvg').getBoundingClientRect(), box = r => ({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
@@ -3882,8 +3894,8 @@ function ovPlace(t, smooth = true){
   const x = O.playing ? ovBeatX(bar, bb.on, bb.cx, bb.x + bb.w, t) - 4 : here.length ? Math.min(...here.map(b => b.x)) - 4 : bb.x;
   cur.hidden = false; cur.style.transform = `translate(${x}px,${bb.y - 14}px)`; cur.style.height = (bb.h + 28) + 'px';
   $('#ovBar').textContent = bar.m.n === '0' ? 'Upptakt' : bar.m.n ? 'Takt ' + bar.m.n : '';
-  const sc = $('#ovScroll'), top = $('#ovSvg').offsetTop + bb.y - 30, bot = $('#ovSvg').offsetTop + bb.y + bb.h + 40;
-  if (top < sc.scrollTop || bot > sc.scrollTop + sc.clientHeight) sc.scrollTo({ top: Math.max(0, top - 20), behavior: smooth ? 'smooth' : 'auto' });
+  const sc = $('#ovScroll'), top = $('#ovSvg').offsetTop + Math.min(bb.y - 6, bb.sys.y), bot = $('#ovSvg').offsetTop + Math.max(bb.y + bb.h + 6, bb.sys.y + bb.sys.h);
+  if (top < sc.scrollTop || bot > sc.scrollTop + sc.clientHeight) sc.scrollTo({ top: Math.max(0, top - Math.max(0, Math.min(20, sc.clientHeight - (bot - top)))), behavior: smooth ? 'smooth' : 'auto' });
 }
 function ovNowTxt(list){
   if (!list.length) return '–';
@@ -4342,7 +4354,7 @@ const hl = $('#hlLayer');
 async function pvOpen(id){
   const n = S.noter[id]; if (!V.open || !hasMx(n)) return;
   const tok = ++O.tok; ovStop(); mStop(); $('#ton').hidden = true; tonStop(); $('#metro').hidden = true; renderMetro(); if (!$('#piano').hidden) openPiano(false);
-  Object.assign(O, { mode: 'pdf', pv: true, id, sc: null, map: null, voice: null, pos: 0, loop: null, pick: null, follow: true, lit: new Set() });
+  Object.assign(O, { mode: 'pdf', pv: true, id, sysH: 0, sc: null, map: null, voice: null, pos: 0, loop: null, pick: null, follow: true, lit: new Set() });
   $('#pv').hidden = false; $('#pv').classList.add('wait'); $('#pvNow').textContent = 'Förbereder…'; $('#pvBar').textContent = ''; showBar(false); pvUi(); pvFit();
   audioCtx();
   try {
@@ -4354,14 +4366,15 @@ async function pvOpen(id){
     if (!map || map.share < 0.6) { pvClose(); await openOva(id); toastLibOv(pages.some(p => p.systems.some(y => y.staves.some(s => s.heads.length))) ? 'Pdf:en och MusicXML-filen är för olika – visar noterna från MusicXML i stället' : 'Pdf:en går inte att läsa av – visar noterna från MusicXML i stället'); return; }
     // Dolda notrader i MuseScore som inte heller syns i pdf:en räknas som band
     for (const v of sc.voices) { const st = [...new Set(sc.evs.filter(e => e.v.includes(v)).map(e => e.nf.s.n))]; if (st.length && st.every(x => map.skip.has(x))) { v.komp = true; v.dold = true; } else if (v.dold && st.some(x => map.staves.has(x))) v.komp = v.dold = false; }
-    O.sc = sc; O.map = map; pvVoice();
-    $('#pv').classList.remove('wait'); ovNow('–'); ovUi(); pvDraw();
+    O.sc = sc; O.map = map; O.skips.set(id, map.skip); pvVoice();
+    O.sysH = Math.max(0, ...pages.flatMap(g => g.systems.map(y => Math.min(g.h, y.bot + y.sp * PV_UNDER) - Math.max(0, y.top - y.sp * PV_OVER))));
+    $('#pv').classList.remove('wait'); ovNow('–'); ovUi(); showPage({ quiet: true, keepSeg: true });
     const k = map.diffs.length; if (k) toast(k === 1 ? `Takt ${map.diffs[0].m} skiljer sig – tryck på ⚠ för att se vad` : `${k} takter skiljer sig – tryck på ⚠ för att se vad`);
     if (PIANO_OK && tonSet().ljud === 'piano') { const c = audioCtx(); if (c) pianoLoad(c, sc.evs.map(e => e.midi)).catch(() => {}); }
   } catch (e) { if (tok === O.tok) { console.warn('Spela i pdf', e); pvClose(); toast(e && e.message || 'Noterna kunde inte spelas.'); } }
 }
 function pvClose(){
-  if (!O.pv) return; ovStop(); O.tok++; O.pv = false; O.mode = 'ova'; O.sc = null; O.map = null; O.lit = new Set(); O.loop = null; O.pick = null;
+  if (!O.pv) return; ovStop(); O.tok++; O.pv = false; O.sysH = 0; O.mode = 'ova'; O.sc = null; O.map = null; O.lit = new Set(); O.loop = null; O.pick = null;
   $('#pv').hidden = true; $('#pvDiff').hidden = true; O.diff = null; hl.replaceChildren(); pvFit();
 }
 // Notsidan får plats ovanför spelraden
@@ -4393,15 +4406,17 @@ function pvPlace(t){
   else if (O.follow) pvScroll(bb);
   pvDraw();
 }
+// Luft runt ett system, i notlinjeavstånd: ackord och repetitionsbokstäver ovanför, text under
+const PV_OVER = 5, PV_UNDER = 6;
 // Liggande läge: rulla så att systemet syns
 function pvScroll(bb){
   if (!V.tall || bb.page !== V.page || V.stroke || V.gesture) return;
-  const { H } = stageSize(), top = (bb.y - bb.sp * 5) * V.pageH, bot = (bb.y + bb.h + bb.sp * 6) * V.pageH;
-  if (top + V.offY >= 0 && bot + V.offY <= H) return;
+  const { H } = stageSize(), top = Math.max(0, bb.y - bb.sp * PV_OVER) * V.pageH, bot = Math.min(1, bb.y + bb.h + bb.sp * PV_UNDER) * V.pageH;
+  if (top + V.offY >= -1 && bot + V.offY <= H + 1) return;
   stopInertia(); V.lowY = Math.min(V.minY, V.lowY); V.offY = clampY(-Math.max(0, bot - top > H ? top : top - Math.min(30, (H - (bot - top)) / 3))); placeWrap(true);
 }
 function pvVoice(){
-  const want = fold(ovSet().voice), vs = O.sc.voices;
+  const want = fold(ovSet().voice), vs = ovPick();
   O.voice = want ? vs.find(v => fold(v.name) === want) || vs.find(v => !v.komp && fold(v.name).startsWith(want)) || vs.find(v => !v.komp && want.startsWith(fold(v.name))) || null : null; pvMine();
 }
 function pvMine(){ O.mineIds = O.voice && O.sc ? new Set(O.sc.evs.filter(e => e.v.includes(O.voice)).flatMap(e => e.segs.map(s => s.id))) : null; }
@@ -4440,7 +4455,9 @@ function pvDiffUi(){
   });
 }
 $('#pvWarn').onclick = () => { const el = $('#pvDiff'); el.hidden = !el.hidden; if (el.hidden) { O.diff = null; pvDraw(); } else pvDiffUi(); };
-const ovOpts = () => { const o = v => `<option value="${v.i}"${v === O.voice ? ' selected' : ''}>${esc(v.name)}</option>`, vs = O.sc ? O.sc.voices : [], d = vs.filter(v => v.dold); return `<option value="">Alla stämmor</option>` + vs.filter(v => !v.dold).map(o).join('') + (d.length ? `<optgroup label="Dolda i noten">${d.map(o).join('')}</optgroup>` : ''); };
+// Stämmor som är dolda i noten går inte att välja (Hugo 27 dec 2026) och hörs inte
+const ovPick = () => O.sc ? O.sc.voices.filter(v => !v.dold) : [];
+const ovOpts = () => `<option value="">Alla stämmor</option>` + ovPick().map(v => `<option value="${v.i}"${v === O.voice ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
 function pvUi(){
   const set = ovSet(), sc = O.sc, pl = $('#pvPlay'); pl.textContent = O.playing ? '❚❚' : '▶'; pl.classList.toggle('on', O.playing); pl.setAttribute('aria-label', O.playing ? 'Pausa' : 'Spela');
   $('#pvVoice').innerHTML = ovOpts();
